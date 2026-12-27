@@ -24,7 +24,7 @@ class ExoInstaller:
         ENDC = "\033[0m"
         BOLD = "\033[1m"
 
-    REPO_URL = "https://github.com/debuggyo/Exo.git"
+    REPO_URL = "https://github.com/MrPokk/Exo.git"
 
     def __init__(self):
         self.default_config_dir = os.path.expanduser("~/.config/")
@@ -246,7 +246,7 @@ class ExoInstaller:
             )
             print("You will need to install the required dependencies manually.")
             print(
-                "Dependencies: python-ignis, ignis-gvc, matugen, swww, gnome-bluetooth, adw-gtk-theme, dart-sass, material-symbols-font"
+                "Dependencies: python-ignis, ignis-gvc, matugen, awww, gnome-bluetooth, adw-gtk-theme, dart-sass, material-symbols-font"
             )
             return False
 
@@ -335,7 +335,7 @@ class ExoInstaller:
                 "ignis-gvc",
                 "ttf-material-symbols-variable-git",
                 "matugen-bin",
-                "swww",
+                "awww",
                 "gnome-bluetooth-3.0",
                 "adw-gtk-theme",
                 "dart-sass",
@@ -607,15 +607,15 @@ class ExoInstaller:
                     )
         shutil.rmtree(gvc_temp_dir)
 
-        if not shutil.which("swww"):
-            print("\nswww not found, attempting to build from source...")
+        if not shutil.which("awww"):
+            print("\nawww not found, attempting to build from source...")
             temp_dir = tempfile.mkdtemp()
-            swww_repo_url = "https://github.com/LGFae/swww.git"
-            swww_repo_dir = os.path.join(temp_dir, "swww")
+            awww_repo_url = "https://codeberg.org/LGFae/awww.git"
+            awww_repo_dir = os.path.join(temp_dir, "awww")
 
-            print(f"Cloning {swww_repo_url} to {swww_repo_dir}...")
+            print(f"Cloning {awww_repo_url} to {awww_repo_dir}...")
             result = self.run_command(
-                ["git", "clone", swww_repo_url, swww_repo_dir], cwd=temp_dir
+                ["git", "clone", awww_repo_url, awww_repo_dir], cwd=temp_dir
             )
             if result and result.returncode == 0:
                 env = os.environ.copy()
@@ -629,13 +629,13 @@ class ExoInstaller:
                         f"{self.Colors.RED}wayland-protocols.pc not found. Please install wayland-protocols-devel.{self.Colors.ENDC}"
                     )
 
-                print("Building swww with cargo...")
+                print("Building awww with cargo...")
                 result = self.run_command(
-                    ["cargo", "build", "--release"], cwd=swww_repo_dir, env=env
+                    ["cargo", "build", "--release"], cwd=awww_repo_dir, env=env
                 )
                 if result and result.returncode == 0:
-                    for binary in ["swww", "swww-daemon"]:
-                        src = os.path.join(swww_repo_dir, "target", "release", binary)
+                    for binary in ["awww", "awww-daemon"]:
+                        src = os.path.join(awww_repo_dir, "target", "release", binary)
                         dest = os.path.join("/usr/local/bin", binary)
                         if os.path.exists(src):
                             copy_result = self.run_command(["sudo", "cp", src, dest])
@@ -652,20 +652,20 @@ class ExoInstaller:
                                 f"{self.Colors.RED}Binary {binary} not found after build.{self.Colors.ENDC}"
                             )
                     print(
-                        f"{self.Colors.YELLOW}Optional: Autocompletion scripts are available in the completions directory of the swww repo.{self.Colors.ENDC}"
+                        f"{self.Colors.YELLOW}Optional: Autocompletion scripts are available in the completions directory of the awww repo.{self.Colors.ENDC}"
                     )
                 else:
                     print(
-                        f"{self.Colors.RED}Error building swww with cargo.{self.Colors.ENDC}"
+                        f"{self.Colors.RED}Error building awww with cargo.{self.Colors.ENDC}"
                     )
             else:
                 print(
-                    f"{self.Colors.RED}Error cloning swww repository.{self.Colors.ENDC}"
+                    f"{self.Colors.RED}Error cloning awww repository.{self.Colors.ENDC}"
                 )
 
             shutil.rmtree(temp_dir)
         else:
-            print("swww found in PATH.")
+            print("awww found in PATH.")
 
     def check_desktop(self):
         self.print_header("Checking Desktop Environment")
@@ -747,6 +747,11 @@ class ExoInstaller:
                     print(f"Skipping {niri_dest}...")
                     return
             shutil.copy2(niri_source, niri_dest)
+
+            mode_source = os.path.join(self.source_dir, "exodefaults", "exo-mode.kdl")
+            mode_dest = os.path.join(niri_config_dir, "exo-mode.kdl")
+            if not os.path.exists(mode_dest):
+                shutil.copy2(mode_source, mode_dest)
 
         if desktop_env in ["hyprland", "both"]:
             print("Copying Hyprland config...")
@@ -960,6 +965,14 @@ class ExoInstaller:
             print("Copying default preview-colors.scss...")
             shutil.copyfile(preview_colors, preview_colors_dest)
 
+        niri_config = os.path.join(self.config_dir, "niri", "config.kdl")
+        if os.path.exists(niri_config):
+            mode_source = os.path.join(self.source_dir, "exodefaults", "exo-mode.kdl")
+            mode_dest = os.path.join(self.config_dir, "niri", "exo-mode.kdl")
+            if not os.path.exists(mode_dest):
+                print("Copying default exo-mode.kdl...")
+                shutil.copy2(mode_source, mode_dest)
+
         print(f"\n{self.Colors.GREEN}Update check complete.{self.Colors.ENDC}")
 
     def compare_and_copy(self, source, dest):
@@ -1110,6 +1123,9 @@ class ExoInstaller:
             "ignis config": os.path.join(self.config_dir, "ignis"),
             "matugen config": os.path.join(self.config_dir, "matugen"),
             "Niri config file": os.path.join(self.config_dir, "niri", "config.kdl"),
+            "Niri window mode include": os.path.join(
+                self.config_dir, "niri", "exo-mode.kdl"
+            ),
             "Hyprland config file": os.path.join(
                 self.config_dir, "hypr", "hyprland.conf"
             ),
@@ -1213,7 +1229,7 @@ class ExoInstaller:
         print("If you wish to remove them, you can do so with your package manager.")
         print("Dependencies to consider removing:")
         print(
-            "- Niri or Hyprland, python-ignis-git, ignis-gvc, matugen, swww, gnome-bluetooth, adw-gtk-theme, dart-sass"
+            "- Niri or Hyprland, python-ignis-git, ignis-gvc, matugen, awww, gnome-bluetooth, adw-gtk-theme, dart-sass"
         )
 
 

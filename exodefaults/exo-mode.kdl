@@ -1,0 +1,5 @@
+// Managed by Exo. Toggled by the Window Mode bar widget.
+// exo-window-mode: tiling
+window-rule {
+    open-floating false
+}

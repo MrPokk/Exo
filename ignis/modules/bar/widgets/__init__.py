@@ -7,6 +7,7 @@ from .systeminfotray import SystemInfoTray
 from .clock import Clock
 from .tasks import Tasks
 from .launcher import Launcher
+from .window_mode import WindowMode, MinimizedWindows
 
 __all__ = [
     "WindowInfo",
@@ -18,4 +19,6 @@ __all__ = [
     "Clock",
     "Tasks",
     "Launcher",
+    "WindowMode",
+    "MinimizedWindows",
 ]

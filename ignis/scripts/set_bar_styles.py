@@ -120,6 +120,9 @@ class BarStyles:
             bar.systeminfotray.update_layout()
             bar.window_info.update_layout()
             bar.workspaces.update_layout()
+            bar.window_mode.update_layout()
+            bar.minimized_windows.update_layout()
+            bar.minimized_windows.update_visibility()
 
     @staticmethod
     def _update_quick_center():

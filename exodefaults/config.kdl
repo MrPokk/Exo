@@ -4,6 +4,8 @@ gestures {
     }
 }
 
+include optional=true "exo-mode.kdl"
+
 layout {
     gaps 5
     background-color "#000"
@@ -129,6 +131,8 @@ binds {
     XF86MonBrightnessDown allow-when-locked=true { spawn "brightnessctl" "--class=backlight" "set" "10%-"; }
 
     Mod+Q repeat=false { close-window; }
+    Mod+M { spawn "ignis" "run-command" "minimize-window"; }
+    Mod+Shift+M { spawn "ignis" "run-command" "toggle-window-mode"; }
 
     Mod+Left  { focus-column-left; }
     Mod+Down  { focus-window-down; }
@@ -246,4 +250,4 @@ hotkey-overlay {
 }
 
 spawn-at-startup "ignis" "init"
-spawn-at-startup "swww-daemon"
+spawn-at-startup "awww-daemon"

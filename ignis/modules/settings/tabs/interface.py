@@ -377,6 +377,16 @@ class BarModulesCategory(widgets.Box):
                 "widget": "clock",
                 "description": "Shows the current time and date.",
             },
+            "window_mode": {
+                "name": "Window Mode",
+                "widget": "window_mode",
+                "description": "Toggle tiling/desktop mode and minimize the focused window.",
+            },
+            "minimized_windows": {
+                "name": "Minimized Windows",
+                "widget": "minimized_windows",
+                "description": "Shows minimized windows and restores them on click.",
+            },
         }
 
         for module in modules.values():

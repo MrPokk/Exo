@@ -14,6 +14,8 @@ from .widgets import (
     Tasks,
     WindowInfo,
     Workspaces,
+    WindowMode,
+    MinimizedWindows,
 )
 from .widgets.recording_indicator import RecordingIndicator
 
@@ -33,6 +35,8 @@ class Bar:
         self.clock = Clock()
         self.tasks = Tasks()
         self.launcher = Launcher()
+        self.window_mode = WindowMode()
+        self.minimized_windows = MinimizedWindows()
         set_indicator(self.recording_indicator)
 
         self.left_widgets = None
@@ -50,6 +54,8 @@ class Bar:
         self.clock_widget = self.clock.widget()
         self.tasks_widget = self.tasks.widget()
         self.launcher_widget = self.launcher.widget()
+        self.window_mode_widget = self.window_mode.widget()
+        self.minimized_windows_widget = self.minimized_windows.widget()
 
     def build(self):
         side = user_settings.interface.bar.side
@@ -229,6 +235,14 @@ class Bar:
             "clock": {
                 "name": "clock",
                 "widget": self.clock_widget,
+            },
+            "window_mode": {
+                "name": "window_mode",
+                "widget": self.window_mode_widget,
+            },
+            "minimized_windows": {
+                "name": "minimized_windows",
+                "widget": self.minimized_windows_widget,
             },
         }
 

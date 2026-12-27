@@ -37,6 +37,12 @@ def get_active_workspace():
     return None
 
 
+def _is_displayed_workspace(workspace):
+    if isinstance(SERVICE, NiriService) and workspace.name == "minimized":
+        return False
+    return True
+
+
 class WorkspaceButton(widgets.Button):
     def __init__(self, workspace) -> None:
         bar = (
@@ -214,7 +220,9 @@ class Workspaces(widgets.EventBox):
                 user_settings.interface.modules.options.fixed_workspaces_enabled
             )
             if isinstance(SERVICE, NiriService):
-                current_workspace_ids = [ws.idx for ws in SERVICE.workspaces]
+                current_workspace_ids = [
+                    ws.idx for ws in SERVICE.workspaces if _is_displayed_workspace(ws)
+                ]
             elif isinstance(SERVICE, HyprlandService):
                 current_workspace_ids = [ws.id for ws in SERVICE.workspaces]
 
@@ -257,7 +265,8 @@ class Workspaces(widgets.EventBox):
                     all_workspaces_map = {}
                     if isinstance(SERVICE, NiriService):
                         for ws in SERVICE.workspaces:
-                            all_workspaces_map[ws.idx] = ws
+                            if _is_displayed_workspace(ws):
+                                all_workspaces_map[ws.idx] = ws
                     elif isinstance(SERVICE, HyprlandService):
                         for ws in SERVICE.workspaces:
                             all_workspaces_map[ws.id] = ws

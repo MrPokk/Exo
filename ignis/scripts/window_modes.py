@@ -1,0 +1,321 @@
+import json
+import os
+import re
+import subprocess
+
+from ignis.command_manager import CommandManager
+
+MINIMIZED_WORKSPACE = "minimized"
+MODE_TILING = "tiling"
+MODE_DESKTOP = "desktop"
+
+command_manager = CommandManager.get_default()
+
+
+def _niri_config_dir():
+    config_path = os.environ.get("NIRI_CONFIG")
+    if config_path:
+        return os.path.dirname(os.path.abspath(os.path.expanduser(config_path)))
+    return os.path.expanduser("~/.config/niri")
+
+
+MODE_FILE = os.path.join(_niri_config_dir(), "exo-mode.kdl")
+
+
+def _mode_file_content(mode):
+    floating = "true" if mode == MODE_DESKTOP else "false"
+    return (
+        "// Managed by Exo. Toggled by the Window Mode bar widget.\n"
+        f"// exo-window-mode: {mode}\n"
+        "window-rule {\n"
+        f"    open-floating {floating}\n"
+        "}\n"
+    )
+
+
+class WindowModes:
+    def __init__(self):
+        self._mode = self._read_mode()
+        self._minimized = []
+        self._mode_listeners = []
+        self._minimized_listeners = []
+
+    @property
+    def mode(self):
+        return self._mode
+
+    def _run_niri(self, args, as_json=False):
+        cmd = ["niri", "msg"]
+        if as_json:
+            cmd.append("-j")
+        cmd.extend(args)
+        try:
+            result = subprocess.run(
+                cmd,
+                capture_output=True,
+                text=True,
+                timeout=2,
+                check=False,
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            return None
+
+        if result.returncode != 0:
+            return None
+
+        if as_json:
+            try:
+                return json.loads(result.stdout)
+            except ValueError:
+                return None
+
+        return result.stdout
+
+    def _niri_msg(self, args):
+        return self._run_niri(args, as_json=True)
+
+    def _niri_action(self, args):
+        return self._run_niri(["action", *args])
+
+    def _get_workspaces(self):
+        data = self._niri_msg(["workspaces"])
+        return data if isinstance(data, list) else None
+
+    def _get_windows(self):
+        data = self._niri_msg(["windows"])
+        return data if isinstance(data, list) else None
+
+    def _read_mode(self):
+        try:
+            with open(MODE_FILE) as f:
+                content = f.read()
+        except OSError:
+            return MODE_TILING
+
+        match = re.search(r"open-floating\s+(true|false)", content)
+        if match and match.group(1) == "true":
+            return MODE_DESKTOP
+        return MODE_TILING
+
+    def _write_mode(self, mode):
+        path = MODE_FILE
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        tmp_path = path + ".tmp"
+        with open(tmp_path, "w") as f:
+            f.write(_mode_file_content(mode))
+        os.replace(tmp_path, path)
+        self._niri_action(["load-config-file"])
+
+    def _apply_to_focused_workspace(self, mode):
+        workspaces = self._get_workspaces()
+        windows = self._get_windows()
+        if not workspaces or not windows:
+            return
+
+        focused = next((ws for ws in workspaces if ws.get("is_focused")), None)
+        if not focused or focused.get("name") == MINIMIZED_WORKSPACE:
+            return
+
+        target_floating = mode == MODE_DESKTOP
+        action = "move-window-to-floating" if target_floating else "move-window-to-tiling"
+
+        for window in windows:
+            if window.get("workspace_id") != focused.get("id"):
+                continue
+            if bool(window.get("is_floating")) == target_floating:
+                continue
+            self._niri_action([action, "--id", str(window["id"])])
+
+    def set_mode(self, mode):
+        if mode not in (MODE_TILING, MODE_DESKTOP):
+            return
+
+        changed = mode != self._mode
+        self._mode = mode
+        self._write_mode(mode)
+        self._apply_to_focused_workspace(mode)
+
+        if changed:
+            for callback in list(self._mode_listeners):
+                callback(mode)
+
+    def toggle_mode(self):
+        target = MODE_DESKTOP if self._mode == MODE_TILING else MODE_TILING
+        self.set_mode(target)
+
+    def _focused_workspace_reference(self, workspaces):
+        focused = next((ws for ws in workspaces if ws.get("is_focused")), None)
+        if focused and focused.get("name") != MINIMIZED_WORKSPACE:
+            return str(focused.get("idx"))
+
+        active = next(
+            (
+                ws
+                for ws in workspaces
+                if ws.get("is_active") and ws.get("name") != MINIMIZED_WORKSPACE
+            ),
+            None,
+        )
+        if active:
+            return str(active.get("idx"))
+
+        fallback = next(
+            (ws for ws in workspaces if ws.get("name") != MINIMIZED_WORKSPACE), None
+        )
+        if fallback:
+            return str(fallback.get("idx"))
+        return "1"
+
+    def _ensure_minimized_workspace(self, workspaces, windows):
+        if any(ws.get("name") == MINIMIZED_WORKSPACE for ws in workspaces):
+            return True
+
+        focused_ws = next((ws for ws in workspaces if ws.get("is_focused")), None)
+        if not focused_ws:
+            return False
+
+        output = focused_ws.get("output")
+        occupied = {win.get("workspace_id") for win in windows}
+        candidates = [
+            ws
+            for ws in workspaces
+            if ws.get("output") == output
+            and ws.get("id") != focused_ws.get("id")
+            and ws.get("id") not in occupied
+            and not ws.get("name")
+        ]
+        if not candidates:
+            return False
+
+        target = max(candidates, key=lambda ws: ws.get("idx", 0))
+        self._niri_action(
+            [
+                "set-workspace-name",
+                "--workspace",
+                str(target.get("idx")),
+                MINIMIZED_WORKSPACE,
+            ]
+        )
+        return True
+
+    def minimize_focused_window(self):
+        workspaces = self._get_workspaces()
+        windows = self._get_windows()
+        if not workspaces or not windows:
+            return False
+
+        focused = next((win for win in windows if win.get("is_focused")), None)
+        if not focused:
+            return False
+
+        minimized_ids = {
+            ws.get("id")
+            for ws in workspaces
+            if ws.get("name") == MINIMIZED_WORKSPACE
+        }
+        if not minimized_ids:
+            if not self._ensure_minimized_workspace(workspaces, windows):
+                return False
+            workspaces = self._get_workspaces()
+            if not workspaces:
+                return False
+            minimized_ids = {
+                ws.get("id")
+                for ws in workspaces
+                if ws.get("name") == MINIMIZED_WORKSPACE
+            }
+            if not minimized_ids:
+                return False
+
+        if focused.get("workspace_id") in minimized_ids:
+            return False
+
+        self._niri_action(
+            [
+                "move-window-to-workspace",
+                "--window-id",
+                str(focused["id"]),
+                "--focus=false",
+                MINIMIZED_WORKSPACE,
+            ]
+        )
+        self.refresh_minimized()
+        return True
+
+    def refresh_minimized(self):
+        workspaces = self._get_workspaces()
+        if workspaces is None:
+            return self._minimized
+
+        windows = self._get_windows()
+        if windows is None:
+            return self._minimized
+
+        minimized_ids = {
+            ws.get("id")
+            for ws in workspaces
+            if ws.get("name") == MINIMIZED_WORKSPACE
+        }
+
+        items = []
+        for window in windows:
+            if window.get("workspace_id") not in minimized_ids:
+                continue
+            items.append(
+                {
+                    "id": window.get("id"),
+                    "title": window.get("title")
+                    or window.get("app_id")
+                    or "Untitled Window",
+                    "app_id": window.get("app_id"),
+                }
+            )
+
+        if not items and any(
+            ws.get("name") == MINIMIZED_WORKSPACE for ws in workspaces
+        ):
+            self._niri_action(["unset-workspace-name", MINIMIZED_WORKSPACE])
+
+        if items != self._minimized:
+            self._minimized = items
+            for callback in list(self._minimized_listeners):
+                callback(list(items))
+
+        return list(items)
+
+    def get_minimized_windows(self):
+        return list(self._minimized)
+
+    def restore_window(self, window_id):
+        workspaces = self._get_workspaces()
+        if not workspaces:
+            return
+
+        target = self._focused_workspace_reference(workspaces)
+        self._niri_action(
+            [
+                "move-window-to-workspace",
+                "--window-id",
+                str(window_id),
+                "--focus=false",
+                target,
+            ]
+        )
+        self._niri_action(["focus-window", "--id", str(window_id)])
+        self.refresh_minimized()
+
+    def add_mode_listener(self, callback):
+        self._mode_listeners.append(callback)
+
+    def add_minimized_listener(self, callback):
+        self._minimized_listeners.append(callback)
+
+
+window_modes = WindowModes()
+
+command_manager.add_command(
+    "toggle-window-mode", lambda: window_modes.toggle_mode()
+)
+command_manager.add_command(
+    "minimize-window", lambda: window_modes.minimize_focused_window()
+)

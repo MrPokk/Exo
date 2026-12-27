@@ -1,0 +1,160 @@
+from ignis import widgets, utils
+from ignis.menu_model import IgnisMenuModel, IgnisMenuItem
+from scripts import window_modes
+from user_settings import user_settings
+
+
+class WindowMode:
+    def __init__(self):
+        self.toggle_icon = widgets.Label(
+            label="grid_view",
+            css_classes=["m3-icon", "window-mode-icon"],
+            halign="center",
+            valign="center",
+        )
+        self.toggle_button = widgets.Button(
+            child=self.toggle_icon,
+            css_classes=["window-mode-button"],
+            on_click=lambda _: window_modes.toggle_mode(),
+        )
+
+        self.minimize_icon = widgets.Label(
+            label="minimize",
+            css_classes=["m3-icon", "window-mode-icon"],
+            halign="center",
+            valign="center",
+        )
+        self.minimize_button = widgets.Button(
+            child=self.minimize_icon,
+            css_classes=["window-mode-button"],
+            tooltip_text="Minimize focused window (Mod+M)",
+            on_click=lambda _: window_modes.minimize_focused_window(),
+        )
+
+        self.container = widgets.Box(
+            css_classes=["window-mode"],
+            spacing=2,
+            child=[self.toggle_button, self.minimize_button],
+        )
+
+        window_modes.add_mode_listener(self.update_mode)
+        self.update_mode(window_modes.mode)
+        self.update_layout()
+
+    def update_mode(self, mode):
+        if mode == "desktop":
+            self.toggle_icon.set_label("desktop_windows")
+            self.toggle_button.set_tooltip_text(
+                "Desktop mode: all windows float (Mod+Shift+M)"
+            )
+            self.toggle_button.add_css_class("active")
+        else:
+            self.toggle_icon.set_label("grid_view")
+            self.toggle_button.set_tooltip_text(
+                "Tiling mode: niri scroll (Mod+Shift+M)"
+            )
+            self.toggle_button.remove_css_class("active")
+
+    def update_layout(self):
+        bar = (
+            user_settings.interface.bar
+            if user_settings.interface.modules.bar_id.window_mode == 0
+            else user_settings.interface.bar2
+        )
+        self.container.set_vertical(bar.vertical)
+        self.container.set_valign("center")
+        self.container.set_halign("center")
+
+    def widget(self):
+        return self.container
+
+
+class MinimizedWindows:
+    def __init__(self):
+        self.icon = widgets.Label(
+            label="inventory_2",
+            css_classes=["m3-icon", "window-mode-icon"],
+            halign="center",
+            valign="center",
+        )
+        self.count_label = widgets.Label(
+            label="0",
+            css_classes=["window-mode-count"],
+            halign="center",
+            valign="center",
+        )
+        self.button_content = widgets.Box(
+            spacing=4,
+            valign="center",
+            halign="center",
+            child=[self.icon, self.count_label],
+        )
+        self.button = widgets.Button(
+            child=self.button_content,
+            css_classes=["minimized-windows-button"],
+            tooltip_text="Minimized windows",
+            on_click=lambda _: self.open_popover(),
+        )
+        self.container = widgets.Box(
+            css_classes=["minimized-windows"],
+            child=[self.button],
+        )
+        self._popover = None
+
+        window_modes.add_minimized_listener(self.update_minimized)
+        utils.Poll(1500, lambda _: window_modes.refresh_minimized())
+        self.update_minimized(window_modes.get_minimized_windows())
+        self.update_layout()
+
+    def open_popover(self):
+        windows = window_modes.refresh_minimized()
+        if not windows:
+            return
+
+        menu_items = []
+        for window in windows:
+            title = window.get("title") or "Untitled Window"
+            menu_items.append(
+                IgnisMenuItem(
+                    label=title,
+                    on_activate=lambda item, wid=window["id"]: window_modes.restore_window(wid),
+                )
+            )
+
+        if self._popover is not None:
+            self._popover.unparent()
+        self._popover = widgets.PopoverMenu(model=IgnisMenuModel(*menu_items))
+        self.button_content.append(self._popover)
+        self._popover.popup()
+
+    def update_minimized(self, windows):
+        count = len(windows)
+        self.count_label.set_label(str(count))
+        if count:
+            self.button.set_tooltip_text(
+                f"Minimized windows ({count})"
+            )
+        else:
+            self.button.set_tooltip_text("No minimized windows")
+        self.update_visibility()
+
+    def update_visibility(self):
+        visible = (
+            user_settings.interface.modules.visibility.minimized_windows
+            and len(window_modes.get_minimized_windows()) > 0
+        )
+        self.container.set_visible(visible)
+
+    def update_layout(self):
+        bar = (
+            user_settings.interface.bar
+            if user_settings.interface.modules.bar_id.minimized_windows == 0
+            else user_settings.interface.bar2
+        )
+        self.container.set_vertical(bar.vertical)
+        self.container.set_valign("center")
+        self.container.set_halign("center")
+        self.button_content.set_vertical(bar.vertical)
+
+    def widget(self):
+        return self.container

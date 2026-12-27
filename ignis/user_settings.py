@@ -42,6 +42,8 @@ class UserSettings(OptionsManager):
                 recording_indicator: int = 2
                 systeminfotray: int = 2
                 clock: int = 2
+                window_mode: int = 2
+                minimized_windows: int = 2
 
             class Visibility(OptionsGroup):
                 window_info: bool = True
@@ -52,6 +54,8 @@ class UserSettings(OptionsManager):
                 clock: bool = True
                 tasks: bool = False
                 launcher: bool = False
+                window_mode: bool = True
+                minimized_windows: bool = True
 
             class BarID(OptionsGroup):
                 launcher: int = 0
@@ -62,6 +66,8 @@ class UserSettings(OptionsManager):
                 recording_indicator: int = 0
                 systeminfotray: int = 0
                 clock: int = 0
+                window_mode: int = 0
+                minimized_windows: int = 0
 
             class ModuleOptions(OptionsGroup):
                 show_date: bool = True

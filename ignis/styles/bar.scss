@@ -469,6 +469,60 @@
     padding: 0px 10px;
 }
 
+// Window Mode
+.window-mode {
+    padding: 0px 5px;
+
+    .window-mode-button {
+        padding: 0px 5px;
+        min-width: 0px;
+        min-height: 0px;
+        border-radius: 50rem;
+        background: transparent;
+        color: colors.$on_surface;
+
+        &:hover {
+            background: colors.$surface_container_highest;
+        }
+
+        &.active {
+            background: colors.$primary;
+            color: colors.$on_primary;
+        }
+
+        .window-mode-icon {
+            font-size: 12pt;
+        }
+    }
+}
+
+.minimized-windows {
+    padding: 0px 5px;
+
+    .minimized-windows-button {
+        padding: 0px 6px;
+        min-width: 0px;
+        min-height: 0px;
+        border-radius: 50rem;
+        background: transparent;
+        color: colors.$on_surface;
+
+        &:hover {
+            background: colors.$primary_container;
+            color: colors.$on_primary_container;
+        }
+
+        .window-mode-icon {
+            font-size: 12pt;
+        }
+
+        .window-mode-count {
+            font-size: 8pt;
+            font-weight: 500;
+        }
+    }
+}
+
 .tasks {
     padding: 0px 5px;
     .app-button {
@@ -627,6 +681,14 @@
 
     .system-info-tray {
         padding: 10px 0px;
+    }
+
+    .window-mode {
+        padding: 5px 0px;
+    }
+
+    .minimized-windows {
+        padding: 5px 0px;
     }
 
     .launcher-button {

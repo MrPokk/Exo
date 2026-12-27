@@ -7,8 +7,8 @@
 *Built with Ignis for the modern Wayland experience*
 
 [![Discord](https://img.shields.io/badge/Discord-Join%20Server-5865F2?logo=discord&logoColor=white)](https://discord.gg/XjyxD3y5a5)
-![Stars](https://img.shields.io/github/stars/debuggyo/Exo)
-![Last Commit](https://img.shields.io/github/last-commit/debuggyo/Exo)
+![Stars](https://img.shields.io/github/stars/MrPokk/Exo)
+![Last Commit](https://img.shields.io/github/last-commit/MrPokk/Exo)
 
 **[Join the Exo Discord](https://discord.gg/XjyxD3y5a5)** for support and to showcase your Exo setup!
 
@@ -65,7 +65,7 @@ https://github.com/user-attachments/assets/78e35d82-5fe9-4986-b545-80fc59bc4784
 - **Shell Framework**: [Ignis](https://github.com/ignis-sh/ignis) (git/dev version)
 - **GVC**: [Ignis GVC](https://github.com/ignis-sh/ignis-gvc)
 - **Color Generation**: [Matugen](https://github.com/InioX/matugen)
-- **Wallpaper**: [swww](https://github.com/LGFae/swww)
+- **Wallpaper**: [awww](https://codeberg.org/LGFae/awww)
 - **Icons**: Material Symbols Font
 - **Bluetooth**: `gnome-bluetooth`
 - **GTK Theme**: `adw-gtk3`
@@ -100,7 +100,7 @@ sudo dnf install curl git python3  # For Fedora
 sudo pacman -S curl git python3    # For Arch
 
 # Download and run installer
-curl -sSL https://raw.githubusercontent.com/debuggyo/Exo/main/exoinstall.py -o exoinstall.py && python3 exoinstall.py
+curl -sSL https://raw.githubusercontent.com/MrPokk/Exo/main/exoinstall.py -o exoinstall.py && python3 exoinstall.py
 ```
 
 The installer will:
@@ -153,7 +153,7 @@ Install all dependencies listed above using your distribution's package manager.
 mkdir -p ~/.config/ignis
 
 # Clone repository
-git clone https://github.com/debuggyo/Exo
+git clone https://github.com/MrPokk/Exo
 cd Exo
 
 # Copy configuration files
@@ -179,7 +179,7 @@ Create `~/.config/matugen/templates/colors.scss` with:
 Create or edit `~/.config/matugen/config.toml` and add:
 ```toml
 [config.wallpaper]
-command = "swww"
+command = "awww"
 arguments = ["img", "--transition-type", "simple"]
 set = true
 
@@ -207,13 +207,13 @@ matugen image /path/to/your/wallpaper
 **For Niri** (`~/.config/niri/config.kdl`):
 ```kdl
 spawn-at-startup "ignis" "init"
-spawn-at-startup "swww-daemon"
+spawn-at-startup "awww-daemon"
 ```
 
 **For Hyprland** (`~/.config/hypr/hyprland.conf`):
 ```conf
 exec-once = ignis init
-exec-once = swww-daemon
+exec-once = awww-daemon
 ```
 
 ---
@@ -361,7 +361,7 @@ This ensures window corners match the screen/bar corners. These can be adjusted 
 ### Getting Help
 
 - 💬 **[Join the Exo Discord](https://discord.gg/XjyxD3y5a5)** for support and community help
-- 📝 Check the [Issues](https://github.com/debuggyo/Exo/issues) page for known problems
+- 📝 Check the [Issues](https://github.com/MrPokk/Exo/issues) page for known problems
 - 🐛 Report bugs with detailed logs and system information
 
 ---
@@ -378,6 +378,6 @@ This ensures window corners match the screen/bar corners. These can be adjusted 
 
 <div align="center">
 
-**[⭐ Star this repo](https://github.com/debuggyo/Exo)** • **[💬 Join Discord](https://discord.gg/XjyxD3y5a5)** • **[🐛 Report Issues](https://github.com/debuggyo/Exo/issues)**
+**[⭐ Star this repo](https://github.com/MrPokk/Exo)** • **[💬 Join Discord](https://discord.gg/XjyxD3y5a5)** • **[🐛 Report Issues](https://github.com/MrPokk/Exo/issues)**
 
 </div>
