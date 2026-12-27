@@ -313,9 +313,13 @@ class WindowModes:
 
 window_modes = WindowModes()
 
-command_manager.add_command(
-    "toggle-window-mode", lambda: window_modes.toggle_mode()
-)
-command_manager.add_command(
-    "minimize-window", lambda: window_modes.minimize_focused_window()
-)
+def _toggle_window_mode():
+    window_modes.toggle_mode()
+
+
+def _minimize_window():
+    window_modes.minimize_focused_window()
+
+
+command_manager.add_command("toggle-window-mode", _toggle_window_mode)
+command_manager.add_command("minimize-window", _minimize_window)

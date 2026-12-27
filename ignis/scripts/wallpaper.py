@@ -11,6 +11,12 @@ css_manager = CssManager.get_default()
 command_manager = CommandManager.get_default()
 
 
+def _color_hex(value):
+    if isinstance(value, dict):
+        return value.get("color")
+    return value
+
+
 class Wallpaper:
     @command_manager.command(name="set-wallpaper")
     def setWall(path):
@@ -33,13 +39,13 @@ class Wallpaper:
         if colorScheme in schemes:
             asyncio.create_task(
                 utils.exec_sh_async(
-                    f"matugen image -t scheme-{colorScheme} '{path}' -m '{mode}'"
+                    f"matugen image --source-color-index 0 -t scheme-{colorScheme} '{path}' -m '{mode}'"
                 )
             )
         else:
             asyncio.create_task(
                 utils.exec_sh_async(
-                    f"matugen image -t scheme-tonal-spot '{path}' -m '{mode}'"
+                    f"matugen image --source-color-index 0 -t scheme-tonal-spot '{path}' -m '{mode}'"
                 )
             )
 
@@ -68,13 +74,13 @@ class Wallpaper:
         if colorScheme in schemes:
             asyncio.create_task(
                 utils.exec_sh_async(
-                    f"matugen image -t scheme-{colorScheme} '{path}' -m '{mode}'"
+                    f"matugen image --source-color-index 0 -t scheme-{colorScheme} '{path}' -m '{mode}'"
                 )
             )
         else:
             asyncio.create_task(
                 utils.exec_sh_async(
-                    f"matugen image -t scheme-tonal-spot '{path}' -m '{mode}'"
+                    f"matugen image --source-color-index 0 -t scheme-tonal-spot '{path}' -m '{mode}'"
                 )
             )
 
@@ -116,7 +122,7 @@ class Wallpaper:
         if colorScheme in schemes:
             asyncio.create_task(
                 utils.exec_sh_async(
-                    f"matugen image -t scheme-{colorScheme} '{path}' -m '{mode}'"
+                    f"matugen image --source-color-index 0 -t scheme-{colorScheme} '{path}' -m '{mode}'"
                 )
             )
             asyncio.create_task(
@@ -127,7 +133,7 @@ class Wallpaper:
         else:
             asyncio.create_task(
                 utils.exec_sh_async(
-                    f"matugen image -t scheme-tonal-spot '{path}' -m '{mode}'"
+                    f"matugen image --source-color-index 0 -t scheme-tonal-spot '{path}' -m '{mode}'"
                 )
             )
             asyncio.create_task(
@@ -168,12 +174,12 @@ class Wallpaper:
 
             tasks_palette = []
             for scheme in schemes:
-                command = f"matugen image -t scheme-{scheme} '{path}' -m {current_mode} --json hex --dry-run"
+                command = f"matugen image --source-color-index 0 -t scheme-{scheme} '{path}' -m {current_mode} --json hex --dry-run"
                 tasks_palette.append(utils.exec_sh_async(command))
 
             tasks_theme = []
             for mode in ["light", "dark"]:
-                command = f"matugen image -t scheme-{current_scheme} '{path}' -m {mode} --json hex --dry-run"
+                command = f"matugen image --source-color-index 0 -t scheme-{current_scheme} '{path}' -m {mode} --json hex --dry-run"
                 tasks_theme.append(utils.exec_sh_async(command))
 
             all_results = await asyncio.gather(*(tasks_palette + tasks_theme))
@@ -187,19 +193,24 @@ class Wallpaper:
                     try:
                         data = json.loads(result.stdout)
                         # matugen-bin
-                        if current_mode in data.get("colors", {}):
-                            for color_name, color_value in data["colors"][
+                        if isinstance(data.get("colors", {}).get(current_mode), dict):
+                            for color_name, raw_value in data["colors"][
                                 current_mode
                             ].items():
+                                color_value = _color_hex(raw_value)
+                                if not isinstance(color_value, str):
+                                    continue
                                 variable_name = (
                                     f"palette-{scheme}-{color_name.replace('_', '-')}"
                                 )
                                 scss_content += f"${variable_name}: {color_value};\n"
-                        # matugen-git (as of r107.ga49399b)
+                        # matugen-git (as of r107.ga49399b) and matugen 4.2+
                         else:
                             for color_name, values in data["colors"].items():
-                                if current_mode in values:
-                                    color_value = values[current_mode]
+                                if isinstance(values, dict) and current_mode in values:
+                                    color_value = _color_hex(values[current_mode])
+                                    if not isinstance(color_value, str):
+                                        continue
                                     variable_name = f"palette-{scheme}-{color_name.replace('_', '-')}"
                                     scss_content += (
                                         f"${variable_name}: {color_value};\n"
@@ -217,17 +228,22 @@ class Wallpaper:
                     try:
                         # matugen-bin
                         data = json.loads(result.stdout)
-                        if mode in data.get("colors", {}):
-                            for color_name, color_value in data["colors"][mode].items():
+                        if isinstance(data.get("colors", {}).get(mode), dict):
+                            for color_name, raw_value in data["colors"][mode].items():
+                                color_value = _color_hex(raw_value)
+                                if not isinstance(color_value, str):
+                                    continue
                                 variable_name = (
                                     f"theme-{mode}-{color_name.replace('_', '-')}"
                                 )
                                 scss_content += f"${variable_name}: {color_value};\n"
-                        # matugen-git (as of r107.ga49399b)
+                        # matugen-git (as of r107.ga49399b) and matugen 4.2+
                         else:
                             for color_name, values in data["colors"].items():
-                                if mode in values:
-                                    color_value = values[mode]
+                                if isinstance(values, dict) and mode in values:
+                                    color_value = _color_hex(values[mode])
+                                    if not isinstance(color_value, str):
+                                        continue
                                     variable_name = (
                                         f"theme-{mode}-{color_name.replace('_', '-')}"
                                     )

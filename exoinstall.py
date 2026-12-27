@@ -802,7 +802,7 @@ class ExoInstaller:
 
         print("\nGenerating initial color scheme with Matugen...")
         if shutil.which("matugen"):
-            matugen_command = ["matugen", "image", default_wallpaper_dest]
+            matugen_command = ["matugen", "image", "--source-color-index", "0", default_wallpaper_dest]
             result = self.run_command(matugen_command)
             if result is None or (
                 hasattr(result, "returncode") and result.returncode != 0
