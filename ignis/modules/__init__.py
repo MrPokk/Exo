@@ -1,4 +1,5 @@
 from .bar import Bar
+from .bluetooth import BluetoothPanel
 from .corners import Corners
 from .settings import Settings
 from .launcher import Launcher
@@ -13,6 +14,7 @@ from .m3components import Button
 
 __all__ = [
     "Bar",
+    "BluetoothPanel",
     "Corners",
     "Settings",
     "Launcher",

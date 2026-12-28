@@ -2,11 +2,11 @@ import asyncio
 from ignis import widgets
 from ignis.services.system_tray import SystemTrayService, SystemTrayItem
 from ignis.services.network import NetworkService
-from ignis.services.bluetooth import BluetoothService
 from ignis.services.audio import AudioService
 from ignis.window_manager import WindowManager
 from gi.repository import Gtk
 from user_settings import user_settings
+from modules.bluetooth import BluezService
 from .battery import Battery
 
 window_manager = WindowManager.get_default()
@@ -111,22 +111,28 @@ class SystemInfoTray:
         self.battery_widget = Battery()
 
         self.network_service = NetworkService.get_default()
-        self.bluetooth_service = BluetoothService.get_default()
+        self.bluetooth_service = BluezService.get_default()
         self.audio_service = AudioService.get_default()
 
         self.main_container = widgets.Box(css_classes=["system-info-tray"])
-
-        button_content = widgets.Box()
-        self.button = widgets.Button(
-            child=button_content,
-            css_classes=["system-info-tray-container"],
-            on_click=lambda x: window_manager.toggle_window("QuickCenter"),
-        )
+        self.controls = widgets.Box(css_classes=["system-info-tray-container"])
 
         self.wifi = widgets.Label(label=None, css_classes=["icon"])
         self.bluetooth = widgets.Label(label=None, css_classes=["icon"])
 
+        self.wifi_button = widgets.Button(
+            child=self.wifi,
+            css_classes=["tray-icon-button"],
+            on_click=lambda x: self._toggle_quick_center(),
+        )
+        self.bluetooth_button = widgets.Button(
+            child=self.bluetooth,
+            css_classes=["tray-icon-button"],
+            on_click=lambda x: self._toggle_bluetooth_panel(),
+        )
+
         self.audio_container = widgets.EventBox(
+            on_click=self._toggle_quick_center,
             on_right_click=self._toggle_audio_mute,
             on_middle_click=self._toggle_audio_mute,
             on_scroll_up=self._on_audio_scroll_up,
@@ -139,26 +145,50 @@ class SystemInfoTray:
         )
         self.audio_container.append(self.audio)
 
-        self.main_container.append(self.tray_widget.widget())
-        self.main_container.append(self.button)
+        self.battery_container = widgets.EventBox(
+            on_click=self._toggle_quick_center,
+            halign="center",
+            valign="center",
+            child=[self.battery_widget.widget()],
+        )
 
-        button_content.append(self.wifi)
-        button_content.append(self.bluetooth)
-        button_content.append(self.audio_container)
-        button_content.append(self.battery_widget.widget())
+        self.main_container.append(self.tray_widget.widget())
+        self.main_container.append(self.controls)
+
+        self.controls.append(self.wifi_button)
+        self.controls.append(self.bluetooth_button)
+        self.controls.append(self.audio_container)
+        self.controls.append(self.battery_container)
 
         self.network_service.wifi.connect("notify::is-connected", self._update_ui)
         self.network_service.ethernet.connect("notify::is-connected", self._update_ui)
         self.network_service.vpn.connect("notify::is-connected", self._update_ui)
 
         self.bluetooth_service.connect("notify::powered", self._update_ui)
-        self.bluetooth_service.connect("notify::connected-devices", self._update_ui)
+        self.bluetooth_service.connect("notify::available", self._update_ui)
+        self.bluetooth_service.connect(
+            "notify::connected-devices", self._update_ui
+        )
         self.bluetooth_service.connect("notify::devices", self._update_ui)
 
         self.audio_service.speaker.connect("notify::is-muted", self._update_ui)
         self.audio_service.speaker.connect("notify::volume", self._update_ui)
 
         self.update_layout()
+
+    def _toggle_quick_center(self, *args):
+        panel = window_manager.get_window("BluetoothPanel")
+        if panel.visible:
+            window_manager.close_window("BluetoothPanel")
+        window_manager.toggle_window("QuickCenter")
+
+    def _toggle_bluetooth_panel(self, *args):
+        panel = window_manager.get_window("BluetoothPanel")
+        if panel.visible:
+            window_manager.close_window("BluetoothPanel")
+        else:
+            window_manager.close_window("QuickCenter")
+            window_manager.open_window("BluetoothPanel")
 
     def _toggle_audio_mute(self, widget=None):
         self.audio_service.speaker.is_muted = not self.audio_service.speaker.is_muted
@@ -182,7 +212,6 @@ class SystemInfoTray:
             else user_settings.interface.bar2
         )
         is_vertical = bar.vertical
-        button_content = self.button.get_child()
 
         if is_vertical:
             self.main_container.set_spacing(5)
@@ -191,8 +220,8 @@ class SystemInfoTray:
             self.main_container.set_hexpand(True)
             self.main_container.set_vexpand(False)
             self.main_container.set_vertical(True)
-            button_content.set_vertical(True)
-            button_content.set_spacing(5)
+            self.controls.set_vertical(True)
+            self.controls.set_spacing(5)
         else:
             self.main_container.set_spacing(10)
             self.main_container.set_halign("center")
@@ -200,8 +229,8 @@ class SystemInfoTray:
             self.main_container.set_hexpand(False)
             self.main_container.set_vexpand(True)
             self.main_container.set_vertical(False)
-            button_content.set_vertical(False)
-            button_content.set_spacing(10)
+            self.controls.set_vertical(False)
+            self.controls.set_spacing(10)
 
         self.tray_widget.update_layout()
         self.battery_widget.update_layout()
@@ -232,9 +261,8 @@ class SystemInfoTray:
         else:
             self.wifi.set_visible(False)
 
-        found_devices = self.bluetooth_service.devices
-        if found_devices:
-            self.bluetooth.set_visible(True)
+        if self.bluetooth_service.available:
+            self.bluetooth_button.set_visible(True)
             if self.bluetooth_service.powered:
                 if len(self.bluetooth_service.connected_devices) > 0:
                     self.bluetooth.set_label("bluetooth_connected")
@@ -243,7 +271,7 @@ class SystemInfoTray:
             else:
                 self.bluetooth.set_label("bluetooth_disabled")
         else:
-            self.bluetooth.set_visible(False)
+            self.bluetooth_button.set_visible(False)
 
         if self.audio_service.speaker.is_muted:
             self.audio.set_label("volume_off")

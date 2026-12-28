@@ -11,6 +11,18 @@ class Button(widgets.Button):
         if icon_label and "m3-button-icon" in icon_label.get_css_classes():
             icon_label.set_label(icon)
 
+    def set_label(self, label: str):
+        child_box = self.get_child()
+        if not child_box:
+            return
+
+        child = child_box.get_first_child()
+        while child:
+            if "m3-button-label" in child.get_css_classes():
+                child.set_label(label)
+                return
+            child = child.get_next_sibling()
+
     @staticmethod
     def button(
         icon: str = None,

@@ -217,12 +217,14 @@ def SwitchRow(active, on_change, **kwargs):
     def on_button_click(_):
         new_active_state = not switch.active
         on_change(switch, new_active_state)
-        switch.set_active(new_active_state)
+        switch.set_property("active", new_active_state)
 
-    return widgets.Button(
+    button = widgets.Button(
         child=row_content,
         on_click=on_button_click,
         hexpand=True,
         halign="fill",
         css_classes=["settings-row", "row-button"],
     )
+    button.set_switch_active = lambda value: switch.set_property("active", value)
+    return button

@@ -1,8 +1,5 @@
-import asyncio
-import subprocess
-import os
 from ignis import widgets
-from ignis.services.bluetooth import BluetoothService
+from modules.bluetooth import BluezService, battery_icon
 from modules.m3components import Button
 from modules.settings.widgets import CategoryLabel, SettingsRow, SwitchRow
 from scripts import send_notification
@@ -10,9 +7,9 @@ from scripts import send_notification
 
 class BluetoothTab(widgets.Box):
     def __init__(self):
-        self.bluetooth_service = BluetoothService.get_default()
+        self.bluetooth_service = BluezService.get_default()
 
-        if self.bluetooth_service.state == "absent":
+        if not self.bluetooth_service.available:
             super().__init__(
                 vertical=True,
                 spacing=20,
@@ -44,11 +41,10 @@ class BluetoothTab(widgets.Box):
         self.append(widgets.Separator())
         self.append(self.device_category)
 
-        self.scan_status_label = widgets.Label(label="")
         self.scan_button = Button.button(
             icon="bluetooth_searching",
             label="Scan for Devices",
-            on_click=lambda x: asyncio.create_task(self.start_scan()),
+            on_click=lambda x: self._toggle_scan(),
         )
         self.append(widgets.Separator())
         self.append(
@@ -60,54 +56,41 @@ class BluetoothTab(widgets.Box):
         )
         self.append(widgets.Separator())
 
-        self.append(
-            SettingsRow(
-                title="Open Bluetooth Settings",
-                description="Open the Bluetooth panel in the GNOME Settings application for advanced configuration.",
-                child=[
-                    Button.button(
-                        icon="barefoot",
-                        label="Open Settings",
-                        on_click=lambda x: self._open_gnome_settings(),
-                    )
-                ],
-            )
-        )
-
         self.bluetooth_service.connect("notify::powered", self._on_property_changed)
-        self.bluetooth_service.connect("device-added", self._on_device_changed)
-
-        asyncio.create_task(self.update_ui())
-
-    def _on_property_changed(self, service, prop):
-        asyncio.create_task(self.update_ui())
-
-    def _on_device_changed(self, service, device):
-        asyncio.create_task(self.update_ui())
-
-    async def start_scan(self):
-        self.scan_button.set_sensitive(False)
-        self.scan_button.label = "Scanning..."
-        self.scan_button.icon = "bluetooth_searching"
-
-        for child in list(self.device_list_box.child):
-            self.device_list_box.remove(child)
-        self.device_list_box.append(
-            widgets.Label(label="Scanning...", halign="center", vexpand=True)
+        self.bluetooth_service.connect("notify::devices", self._on_property_changed)
+        self.bluetooth_service.connect(
+            "notify::discovering", self._on_property_changed
         )
+        self.bluetooth_service.connect("notify::available", self._on_property_changed)
+        self.bluetooth_service.connect("operation-failed", self._on_operation_failed)
 
-        self.bluetooth_service.setup_mode = True
-        await asyncio.sleep(15)
+        self.update_ui()
 
-        self.bluetooth_service.setup_mode = False
+    def _on_property_changed(self, *args):
+        self.update_ui()
 
-        self.scan_button.set_sensitive(True)
-        self.scan_button.label = "Scan for Devices"
-        self.scan_button.icon = "bluetooth_searching"
-        await self.update_ui()
+    def _on_operation_failed(self, service, message):
+        self.update_ui()
+        send_notification("Bluetooth", message)
 
-    async def update_ui(self):
-        self.powered_switch_row.active = self.bluetooth_service.powered
+    def _toggle_scan(self):
+        if self.bluetooth_service.discovering:
+            self.bluetooth_service.stop_discovery()
+        else:
+            self.bluetooth_service.start_discovery()
+
+    def update_ui(self, *args):
+        if not self.bluetooth_service.available:
+            return
+
+        self.powered_switch_row.set_switch_active(self.bluetooth_service.powered)
+
+        if self.bluetooth_service.discovering:
+            self.scan_button.set_icon("stop")
+            self.scan_button.set_label("Stop Scanning")
+        else:
+            self.scan_button.set_icon("bluetooth_searching")
+            self.scan_button.set_label("Scan for Devices")
 
         for child in list(self.device_list_box.child):
             self.device_list_box.remove(child)
@@ -125,80 +108,111 @@ class BluetoothTab(widgets.Box):
                 )
             else:
                 for device in found_devices:
-                    device_row = self.create_device_row(device)
-                    self.device_list_box.append(device_row)
-                    device.connect("removed", self._on_device_changed)
+                    self.device_list_box.append(self.create_device_row(device))
         else:
             self.device_list_box.append(
-                widgets.Label(label="Bluetooth is off.", halign="center", vexpand=True)
+                widgets.Label(
+                    label="Bluetooth is off.",
+                    halign="center",
+                    vexpand=True,
+                )
             )
 
-    def _open_gnome_settings(self):
-        try:
-            env = os.environ.copy()
-            env["XDG_CURRENT_DESKTOP"] = "GNOME"
-            subprocess.Popen(["gnome-control-center", "bluetooth"], env=env)
-        except FileNotFoundError:
-            send_notification("Error", "GNOME Control Center not found.")
-
     def create_device_row(self, device):
-        icon_map = {
-            "Headset": "headphones",
-            "Audio device": "speaker",
-            "Keyboard": "keyboard",
-            "Mouse": "mouse",
-            "Phone": "phone_android",
-            "Camera": "photo_camera",
-            "Computer": "computer",
-            "Unknown": "bluetooth_connected",
-        }
-
-        icon_name = device.icon_name
-
-        mapped_icon = icon_map.get(device.device_type)
-        if mapped_icon:
-            icon_name = mapped_icon
-
-        row_content = widgets.Box(spacing=10, halign="fill", hexpand=True)
+        row_content = widgets.Box(
+            spacing=10, halign="fill", hexpand=True, valign="center"
+        )
 
         icon = widgets.Label(
-            label=icon_name,
+            label=device.icon_name,
             css_classes=["material-symbols", "icon-label"],
             margin_start=10,
         )
-        alias_label = widgets.Label(label=device.alias, hexpand=True, halign="start")
+        alias_label = widgets.Label(
+            label=device.alias,
+            hexpand=True,
+            halign="start",
+            ellipsize="end",
+            max_width_chars=24,
+            tooltip_text=device.alias,
+        )
 
         row_content.append(icon)
         row_content.append(alias_label)
 
+        if device.battery >= 0:
+            battery_box = widgets.Box(
+                spacing=4, valign="center", css_classes=["bluetooth-battery-box"]
+            )
+            battery_box.append(
+                widgets.Label(
+                    label=battery_icon(device.battery),
+                    css_classes=["material-symbols", "bluetooth-battery-icon"],
+                )
+            )
+            battery_box.append(
+                widgets.Label(
+                    label=f"{device.battery}%",
+                    css_classes=["bluetooth-battery-label"],
+                )
+            )
+            row_content.append(battery_box)
+
         if device.connected:
             row_content.append(
-                widgets.Label(label="Connected", css_classes=["connected-status-label"])
+                widgets.Label(
+                    label="Connected",
+                    css_classes=["connected-status-label"],
+                )
             )
-            button_handler = lambda *_: asyncio.create_task(device.disconnect_from())
+            action_button = Button.button(
+                label="Disconnect",
+                type="tonal",
+                size="xs",
+                width_request=116,
+                height_request=34,
+                valign="center",
+                on_click=lambda *_, d=device: self.bluetooth_service.disconnect_device(
+                    d
+                ),
+            )
         else:
             row_content.append(
-                widgets.Label(label="Not Connected", css_classes=["status-label"])
+                widgets.Label(
+                    label="Not Connected",
+                    css_classes=["status-label"],
+                )
             )
-            button_handler = lambda *_: asyncio.create_task(device.connect_to())
+            action_button = Button.button(
+                label="Connect",
+                type="filled",
+                size="xs",
+                width_request=116,
+                height_request=34,
+                valign="center",
+                on_click=lambda *_, d=device: self.bluetooth_service.connect_device(d),
+            )
 
-        row_button = widgets.Button(
-            on_click=button_handler,
-            child=row_content,
+        row_content.append(action_button)
+
+        return widgets.Box(
             css_classes=["network-row"],
+            hexpand=True,
+            halign="fill",
+            child=[row_content],
         )
-        return row_button
 
     def create_adapter_category(self):
         box = widgets.Box(css_classes=["settings-category"], vertical=True, spacing=0)
         box.append(CategoryLabel("Bluetooth Adapter"))
 
-        wifi_service = self.bluetooth_service
         self.powered_switch_row = SwitchRow(
             title="Bluetooth",
             description="Toggle the Bluetooth adapter on or off.",
-            active=wifi_service.powered,
-            on_change=lambda x, active: setattr(wifi_service, "powered", active),
+            active=self.bluetooth_service.powered,
+            on_change=lambda x, active: setattr(
+                self.bluetooth_service, "powered", active
+            ),
         )
         box.append(self.powered_switch_row)
 

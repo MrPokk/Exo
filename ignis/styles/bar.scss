@@ -445,6 +445,12 @@
     padding: 0px 10px;
     .system-info-tray-container {
         padding: 0px;
+        .tray-icon-button {
+            padding: 0px;
+            min-width: 0px;
+            min-height: 0px;
+            background: transparent;
+        }
         .icon {
             font-family: "Material Symbols Outlined", "Material Icons Outlined";
             font-size: 13.5pt;

@@ -6,6 +6,7 @@ from ignis.css_manager import CssInfoPath, CssManager
 from modules import (
     OSD,
     Bar,
+    BluetoothPanel,
     Corners,
     Launcher,
     M3Test,
@@ -52,6 +53,7 @@ if not user_settings.appearance.wallcolors.dark_mode:
     )
 
 QuickCenter()
+BluetoothPanel()
 
 for i in range(Utils.get_n_monitors()):
     bar = Bar(i)
