@@ -1,0 +1,26 @@
+gestures {
+    hot-corners {
+        off
+    }
+}
+
+environment {
+    QT_QPA_PLATFORM "wayland;xcb"
+    QT_AUTO_SCREEN_SCALE_FACTOR "1"
+}
+
+// prefer-no-csd
+screenshot-path "~/Pictures/Screenshots/Screenshot from %Y-%m-%d %H-%M-%S.png"
+
+overview {
+    backdrop-color "#000"
+    zoom 0.5
+}
+
+hotkey-overlay {
+    skip-at-startup
+}
+
+spawn-at-startup "ignis" "init"
+spawn-at-startup "awww-daemon"
+spawn-at-startup "env" "LD_PRELOAD=/usr/lib/libgtk4-layer-shell.so" "python3" "/home/pc/.config/ignis/scripts/edge_snap.py"
