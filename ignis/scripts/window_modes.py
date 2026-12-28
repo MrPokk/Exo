@@ -32,9 +32,13 @@ def _mode_file():
 
 def _mode_file_content(mode):
     floating = "true" if mode == MODE_DESKTOP else "false"
+    # In tiling (scrolling) mode disable client-side decorations so no
+    # custom titlebars remain; in desktop mode allow them.
+    no_csd = "" if mode == MODE_DESKTOP else "prefer-no-csd\n"
     return (
         "// Managed by Exo. Toggled by the Window Mode bar widget.\n"
         f"// exo-window-mode: {mode}\n"
+        f"{no_csd}"
         "window-rule {\n"
         f"    open-floating {floating}\n"
         "}\n"
