@@ -44,7 +44,7 @@ class Settings(widgets.RegularWindow):
             "quick": ("bolt", "Quick"),
             "appearance": ("palette", "Appearance"),
             "interface": ("tune", "Interface"),
-            "binds": ("keyboard", "Keybinds"),
+            "binds": ("keyboard_command_key", "Keybinds"),
             "services": ("api", "Services"),
             "network": ("network_wifi", "Network"),
             "bluetooth": ("bluetooth", "Bluetooth"),
