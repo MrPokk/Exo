@@ -4,6 +4,7 @@ from .tabs import (
     QuickTab,
     AppearanceTab,
     InterfaceTab,
+    BindsTab,
     NetworkTab,
     BluetoothTab,
     AboutTab,
@@ -35,6 +36,7 @@ class Settings(widgets.RegularWindow):
             "quick": ("bolt", "Quick"),
             "appearance": ("palette", "Appearance"),
             "interface": ("tune", "Interface"),
+            "binds": ("keyboard", "Бинды"),
             "services": ("api", "Services"),
             "network": ("network_wifi", "Network"),
             "bluetooth": ("bluetooth", "Bluetooth"),
@@ -100,6 +102,8 @@ class Settings(widgets.RegularWindow):
             self.content_scroll.set_child(AppearanceTab())
         elif key == "interface":
             self.content_scroll.set_child(InterfaceTab())
+        elif key == "binds":
+            self.content_scroll.set_child(BindsTab())
         elif key == "services":
             self.content_scroll.set_child(ServicesTab())
         elif key == "network":

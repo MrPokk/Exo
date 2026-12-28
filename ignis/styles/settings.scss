@@ -195,3 +195,35 @@
         padding-bottom: 10px;
     }
 }
+
+.bind-combo {
+    background-color: colors.$surface_container_highest;
+    border-radius: 12px;
+    padding: 6px 12px;
+    min-width: 150px;
+
+    .bind-combo-label {
+        font-weight: 500;
+        color: colors.$on_surface;
+    }
+}
+
+.bind-row {
+    &.recording .bind-combo {
+        background-color: colors.$primary;
+        .bind-combo-label {
+            color: colors.$on_primary;
+        }
+    }
+}
+
+.binds-message {
+    background-color: colors.$surface_container_high;
+    color: colors.$on_surface;
+    border-radius: 12px;
+    padding: 0.5rem 1rem;
+    &.error {
+        background-color: colors.$error_container;
+        color: colors.$on_error_container;
+    }
+}
