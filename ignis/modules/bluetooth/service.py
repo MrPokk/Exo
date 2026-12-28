@@ -1,3 +1,4 @@
+from i18n import tr
 from gi.repository import Gio, GLib
 from ignis.base_service import BaseService
 from ignis.gobject import IgnisGObject, IgnisProperty, IgnisSignal
@@ -14,13 +15,13 @@ BATTERY_IFACE = "org.bluez.Battery1"
 SCAN_TIMEOUT_SECONDS = 15
 
 ERROR_MESSAGES = {
-    "br-connection-page-timeout": "Connection timed out",
-    "br-connection-create-socket": "Cannot open connection",
-    "AuthenticationFailed": "Authentication failed",
-    "AuthenticationRejected": "Authentication rejected",
-    "AuthenticationCanceled": "Authentication cancelled",
-    "NotReady": "Bluetooth is not ready",
-    "NotAvailable": "Bluetooth adapter is unavailable",
+    "br-connection-page-timeout": tr('text.connection_timed_out'),
+    "br-connection-create-socket": tr('text.cannot_open_connection'),
+    "AuthenticationFailed": tr('text.authentication_failed'),
+    "AuthenticationRejected": tr('text.authentication_rejected'),
+    "AuthenticationCanceled": tr('text.authentication_cancelled'),
+    "NotReady": tr('text.bluetooth_is_not_ready'),
+    "NotAvailable": tr('text.bluetooth_adapter_is_unavailable'),
 }
 
 

@@ -1,3 +1,4 @@
+from i18n import tr
 from ignis import widgets, utils
 from ignis.services.notifications import Notification, NotificationService
 from ignis.window_manager import WindowManager
@@ -22,7 +23,7 @@ class Popup(widgets.Revealer):
 class Notifications(widgets.Box):
     def __init__(self):
         loading_notifications_label = widgets.Label(
-            label="Loading notifications...",
+            label=tr('text.loading_notifications'),
             valign="center",
             vexpand=True,
             css_classes=["notification-center-info-label"],
@@ -68,7 +69,7 @@ class Notifications(widgets.Box):
         )
         contents.append(
             widgets.Label(
-                label="No notifications",
+                label=tr('text.no_notifications'),
                 valign="start",
                 vexpand=True,
                 css_classes=["notification-center-info-label"],

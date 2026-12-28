@@ -1,3 +1,4 @@
+from i18n import tr
 import os
 from datetime import datetime
 import asyncio
@@ -28,7 +29,7 @@ def _on_recording_started(service):
 
         if options.start_notification:
             send_notification(
-                "Recording Started", f"Recording to: {last_recording_path}"
+                tr('text.recording_started'), tr('recorder.target', value=last_recording_path)
             )
 
 
@@ -39,7 +40,7 @@ def _on_recording_stopped(service):
     if last_recording_path:
         if options.stop_notification:
             send_notification(
-                "Recording Stopped", f"Recording saved to: {last_recording_path}"
+                tr('text.recording_stopped'), tr('recorder.saved', value=last_recording_path)
             )
     last_recording_path = None
 
@@ -61,18 +62,18 @@ async def _start_recording_task(source: str, file_path: str, **kwargs):
             recording_indicator_instance.stop_timer()
         last_recording_path = None
         send_notification(
-            "Recording Canceled", "The desktop portal capture was canceled."
+            tr('text.recording_canceled'), tr('text.the_desktop_portal_capture_was_canceled')
         )
     except Exception as e:
         last_recording_path = None
-        send_notification("Recording Error", f"An unexpected error occurred: {str(e)}")
+        send_notification(tr('text.recording_error'), tr('recorder.error', value=str(e)))
 
 
 def _record_source(source: str, *args: str, **kwargs):
     global last_recording_path
 
     if not recorder.is_available:
-        send_notification("No recorder", "gpu-screen-recorder was not found.")
+        send_notification(tr('text.no_recorder'), tr('text.gpu_screen_recorder_was_not_found'))
         return
 
     if recorder.active:
@@ -125,7 +126,7 @@ async def _record_region_task():
             recorder.stop_recording()
             return
 
-        send_notification("Region Selection", "Please select a region to record.")
+        send_notification(tr('text.region_selection'), tr('text.please_select_a_region_to_record'))
 
         proc = await asyncio.create_subprocess_exec(
             "slurp", stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE
@@ -135,19 +136,19 @@ async def _record_region_task():
         if proc.returncode != 0:
             if proc.returncode == 127:
                 send_notification(
-                    "Dependency Missing",
-                    "The 'slurp' tool is required for region recording but was not found.",
+                    tr('text.dependency_missing'),
+                    tr('text.the_slurp_tool_is_required_for_region_recording_but_was_not_found'),
                 )
             else:
                 send_notification(
-                    "Region Selection Canceled",
-                    "No region was selected or an error occurred.",
+                    tr('text.region_selection_canceled'),
+                    tr('text.no_region_was_selected_or_an_error_occurred'),
                 )
             return
 
         region_str = stdout.decode().strip()
         if not region_str:
-            send_notification("Region Selection Canceled", "No region was selected.")
+            send_notification(tr('text.region_selection_canceled'), tr('text.no_region_was_selected'))
             return
 
         # Reformat the region string from 'X,Y WxH' to 'WxH+X+Y'
@@ -159,12 +160,12 @@ async def _record_region_task():
 
     except FileNotFoundError:
         send_notification(
-            "Dependency Missing",
-            "The 'slurp' tool is required for region recording but was not found.",
+            tr('text.dependency_missing'),
+            tr('text.the_slurp_tool_is_required_for_region_recording_but_was_not_found'),
         )
     except Exception as e:
         send_notification(
-            "Region Selection Error", f"An unexpected error occurred: {str(e)}"
+            tr('text.region_selection_error'), tr('recorder.error', value=str(e))
         )
 
 

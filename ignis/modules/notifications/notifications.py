@@ -1,3 +1,4 @@
+from i18n import tr
 import time
 from ignis import widgets, utils
 from ignis.services.notifications import Notification
@@ -8,13 +9,13 @@ def relative_time(timestamp: float) -> str:
     diff = int(time.time() - timestamp)
 
     if diff < 60:
-        return "now"
+        return tr('text.now')
     elif diff < 3600:
-        return f"{diff // 60}m"
+        return tr('notifications.minutes', count=diff // 60)
     elif diff < 86400:
-        return f"{diff // 3600}h"
+        return tr('notifications.hours', count=diff // 3600)
     else:
-        return f"{diff // 86400}d"
+        return tr('notifications.days', count=diff // 86400)
 
 
 class ExoNotification(widgets.Box):

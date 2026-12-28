@@ -1,3 +1,4 @@
+from i18n import tr
 from ignis import widgets, utils
 from ignis.services.mpris import MprisService, MprisPlayer
 from user_settings import user_settings
@@ -20,7 +21,7 @@ class Player(widgets.Box):
 
     def update_tooltip(self):
         if not self._show_labels:
-            tooltip_text = f"{self.player.title}\nby {self.player.artist}"
+            tooltip_text = tr('bar.media', title=self.player.title, artist=self.player.artist)
             if self.get_parent():
                 self.get_parent().set_tooltip_text(tooltip_text)
         else:

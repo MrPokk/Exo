@@ -1,3 +1,4 @@
+from i18n import tr
 from ignis import widgets
 from modules.bluetooth import BluezService, battery_icon
 from modules.m3components import Button
@@ -19,7 +20,7 @@ class BluetoothTab(widgets.Box):
                 width_request=800,
                 child=[
                     widgets.Label(
-                        label="No Bluetooth Found", halign="center", vexpand=True
+                        label=tr('text.no_bluetooth_found'), halign="center", vexpand=True
                     )
                 ],
             )
@@ -43,14 +44,14 @@ class BluetoothTab(widgets.Box):
 
         self.scan_button = Button.button(
             icon="bluetooth_searching",
-            label="Scan for Devices",
+            label=tr('text.scan_for_devices.bluetooth'),
             on_click=lambda x: self._toggle_scan(),
         )
         self.append(widgets.Separator())
         self.append(
             SettingsRow(
-                title="Scan for Devices",
-                description="Actively search for new Bluetooth devices in your vicinity.",
+                title=tr('text.scan_for_devices.bluetooth'),
+                description=tr('text.actively_search_for_new_bluetooth_devices_in_your_vicinity'),
                 child=[self.scan_button],
             )
         )
@@ -71,7 +72,7 @@ class BluetoothTab(widgets.Box):
 
     def _on_operation_failed(self, service, message):
         self.update_ui()
-        send_notification("Bluetooth", message)
+        send_notification(tr('text.bluetooth'), message)
 
     def _toggle_scan(self):
         if self.bluetooth_service.discovering:
@@ -87,10 +88,10 @@ class BluetoothTab(widgets.Box):
 
         if self.bluetooth_service.discovering:
             self.scan_button.set_icon("stop")
-            self.scan_button.set_label("Stop Scanning")
+            self.scan_button.set_label(tr('text.stop_scanning.bluetooth'))
         else:
             self.scan_button.set_icon("bluetooth_searching")
-            self.scan_button.set_label("Scan for Devices")
+            self.scan_button.set_label(tr('text.scan_for_devices.bluetooth'))
 
         for child in list(self.device_list_box.child):
             self.device_list_box.remove(child)
@@ -100,7 +101,7 @@ class BluetoothTab(widgets.Box):
             if not found_devices:
                 self.device_list_box.append(
                     widgets.Label(
-                        label="No devices found.",
+                        label=tr('text.no_devices_found'),
                         halign="center",
                         vexpand=True,
                         css_classes=["no-devices-label"],
@@ -112,7 +113,7 @@ class BluetoothTab(widgets.Box):
         else:
             self.device_list_box.append(
                 widgets.Label(
-                    label="Bluetooth is off.",
+                    label=tr('text.bluetooth_is_off'),
                     halign="center",
                     vexpand=True,
                 )
@@ -161,16 +162,15 @@ class BluetoothTab(widgets.Box):
         if device.connected:
             row_content.append(
                 widgets.Label(
-                    label="Connected",
+                    label=tr('text.connected'),
                     css_classes=["connected-status-label"],
                 )
             )
             action_button = Button.button(
-                label="Disconnect",
+                label=tr('text.disconnect'),
                 type="tonal",
                 size="xs",
-                width_request=116,
-                height_request=34,
+
                 valign="center",
                 on_click=lambda *_, d=device: self.bluetooth_service.disconnect_device(
                     d
@@ -179,16 +179,15 @@ class BluetoothTab(widgets.Box):
         else:
             row_content.append(
                 widgets.Label(
-                    label="Not Connected",
+                    label=tr('text.not_connected.bluetooth'),
                     css_classes=["status-label"],
                 )
             )
             action_button = Button.button(
-                label="Connect",
+                label=tr('text.connect'),
                 type="filled",
                 size="xs",
-                width_request=116,
-                height_request=34,
+
                 valign="center",
                 on_click=lambda *_, d=device: self.bluetooth_service.connect_device(d),
             )
@@ -204,11 +203,11 @@ class BluetoothTab(widgets.Box):
 
     def create_adapter_category(self):
         box = widgets.Box(css_classes=["settings-category"], vertical=True, spacing=0)
-        box.append(CategoryLabel("Bluetooth Adapter"))
+        box.append(CategoryLabel(tr('text.bluetooth_adapter')))
 
         self.powered_switch_row = SwitchRow(
-            title="Bluetooth",
-            description="Toggle the Bluetooth adapter on or off.",
+            title=tr('text.bluetooth'),
+            description=tr('text.toggle_the_bluetooth_adapter_on_or_off'),
             active=self.bluetooth_service.powered,
             on_change=lambda x, active: setattr(
                 self.bluetooth_service, "powered", active
@@ -220,15 +219,15 @@ class BluetoothTab(widgets.Box):
 
     def create_device_category(self):
         box = widgets.Box(css_classes=["settings-category"], vertical=True, spacing=0)
-        box.append(CategoryLabel("Devices"))
+        box.append(CategoryLabel(tr('text.devices')))
 
         self.device_list_box = widgets.Box(
             vertical=True, spacing=5, css_classes=["network-list-container"]
         )
         box.append(
             SettingsRow(
-                title="Paired & Discovered Devices",
-                description="Select a device to connect.",
+                title=tr('text.paired_discovered_devices'),
+                description=tr('text.select_a_device_to_connect'),
                 vertical=True,
                 child=[self.device_list_box],
             )

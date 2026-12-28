@@ -160,13 +160,15 @@ class SettingsRow(widgets.Box):
         if title:
             header.append(
                 widgets.Label(
-                    label=title, css_classes=["settings-row-title"], halign="start"
+                    label=title, css_classes=["settings-row-title"], halign="start", wrap=True, wrap_mode="word_char"
                 )
             )
         if description:
             header.append(
                 widgets.Label(
                     label=description,
+                    wrap=True,
+                    wrap_mode="word_char",
                     css_classes=["settings-row-description"],
                     halign="start",
                 )
@@ -177,23 +179,23 @@ class SettingsRow(widgets.Box):
         classes = ["settings-row"]
         classes.extend(css_classes)
 
+        header_box = widgets.Box(
+            vertical=True,
+            css_classes=["settings-row-header"],
+            valign="center",
+            halign="fill",
+            hexpand=True,
+            child=header,
+        )
+        content = [header_box, *children]
+
         super().__init__(
             css_classes=classes,
             vertical=vertical,
             hexpand=True,
             halign="fill",
             spacing=5,
-            child=[
-                widgets.Box(
-                    vertical=True,
-                    css_classes=["settings-row-header"],
-                    valign="center",
-                    halign="fill",
-                    hexpand=True,
-                    child=header,
-                ),
-                *children,
-            ],
+            child=content,
             **kwargs,
         )
 

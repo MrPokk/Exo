@@ -1,3 +1,4 @@
+from i18n import tr
 from ignis import widgets
 from ignis.services.fetch import FetchService
 from ..widgets import CategoryLabel, SettingsRow
@@ -17,18 +18,18 @@ class SoftwareCategory(widgets.Box):
             vertical=True,
             spacing=0,
             child=[
-                CategoryLabel("Software"),
+                CategoryLabel(tr('text.software')),
                 SettingsRow(
-                    title="Operating System",
+                    title=tr('text.operating_system'),
                     description=fetch.os_name,
                     vertical=False,
                     child=[self.logo],
                 ),
                 widgets.Separator(),
-                SettingsRow(title="Desktop", description=fetch.current_desktop),
+                SettingsRow(title=tr('text.desktop'), description=fetch.current_desktop),
                 widgets.Separator(),
                 SettingsRow(
-                    title="Hostname", description=fetch.hostname.replace("\n", "")
+                    title=tr('text.hostname'), description=fetch.hostname.replace("\n", "")
                 ),  # .replace("\n", "") makes it a single line because for some reason there was an empty line under.
             ],
         )
@@ -41,10 +42,10 @@ class AppearanceCategory(widgets.Box):
             vertical=True,
             spacing=0,
             child=[
-                CategoryLabel("Appearance"),
-                SettingsRow(title="GTK Theme", description=fetch.gtk_theme),
+                CategoryLabel(tr('text.appearance')),
+                SettingsRow(title=tr('text.gtk_theme'), description=fetch.gtk_theme),
                 widgets.Separator(),
-                SettingsRow(title="Icon Theme", description=fetch.icon_theme),
+                SettingsRow(title=tr('text.icon_theme'), description=fetch.icon_theme),
             ],
         )
 
@@ -56,11 +57,11 @@ class HardwareCategory(widgets.Box):
             vertical=True,
             spacing=0,
             child=[
-                CategoryLabel("Hardware"),
-                SettingsRow(title="CPU", description=fetch.cpu),
+                CategoryLabel(tr('text.hardware')),
+                SettingsRow(title=tr('text.cpu'), description=fetch.cpu),
                 widgets.Separator(),
                 SettingsRow(
-                    title="RAM",
+                    title=tr('text.ram'),
                     description=(str(round(fetch.mem_total / 1024 / 1024, 2)) + " GiB"),
                 ),
             ],

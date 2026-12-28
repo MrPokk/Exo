@@ -1,3 +1,4 @@
+from i18n import tr
 from ignis import widgets, utils
 from ignis.menu_model import IgnisMenuModel, IgnisMenuItem
 from scripts import window_modes
@@ -27,7 +28,7 @@ class WindowMode:
         self.minimize_button = widgets.Button(
             child=self.minimize_icon,
             css_classes=["window-mode-button"],
-            tooltip_text="Minimize focused window (Mod+M)",
+            tooltip_text=tr('text.minimize_focused_window_mod_m'),
             on_click=lambda _: window_modes.minimize_focused_window(),
         )
 
@@ -45,13 +46,13 @@ class WindowMode:
         if mode == "desktop":
             self.toggle_icon.set_label("desktop_windows")
             self.toggle_button.set_tooltip_text(
-                "Desktop mode: all windows float (Mod+Shift+M)"
+                tr('text.desktop_mode_all_windows_float_mod_shift_m')
             )
             self.toggle_button.add_css_class("active")
         else:
             self.toggle_icon.set_label("grid_view")
             self.toggle_button.set_tooltip_text(
-                "Tiling mode: niri scroll (Mod+Shift+M)"
+                tr('text.tiling_mode_niri_scroll_mod_shift_m')
             )
             self.toggle_button.remove_css_class("active")
 
@@ -100,7 +101,7 @@ class MinimizedWindows:
         self.button = widgets.Button(
             child=self.button_content,
             css_classes=["minimized-windows-button"],
-            tooltip_text="Minimized windows",
+            tooltip_text=tr('text.minimized_windows.window_mode'),
             on_click=lambda _: self.open_popover(),
         )
         self.container = widgets.Box(
@@ -121,7 +122,7 @@ class MinimizedWindows:
 
         menu_items = []
         for window in windows:
-            title = window.get("title") or "Untitled Window"
+            title = window.get("title") or tr('text.untitled_window')
             menu_items.append(
                 IgnisMenuItem(
                     label=title,
@@ -140,10 +141,10 @@ class MinimizedWindows:
         self.count_label.set_label(str(count))
         if count:
             self.button.set_tooltip_text(
-                f"Minimized windows ({count})"
+                tr('bar.minimized_count', count=count)
             )
         else:
-            self.button.set_tooltip_text("No minimized windows")
+            self.button.set_tooltip_text(tr('text.no_minimized_windows'))
         self.update_visibility()
 
     def update_visibility(self):

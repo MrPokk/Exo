@@ -1,3 +1,4 @@
+from i18n import tr
 import os
 import threading
 from gi.repository import GLib, Gtk
@@ -24,7 +25,7 @@ class WallColorCategory(widgets.Box):
             vertical=True,
             spacing=0,
             child=[
-                CategoryLabel("Appearance", "palette"),
+                CategoryLabel(tr('text.appearance'), "palette"),
             ],
         )
 
@@ -40,7 +41,7 @@ class WallColorCategory(widgets.Box):
 
         self.wallpaper_filename_label = widgets.Label(
             label=os.path.basename(user_settings.appearance.wallcolors.wallpaper_path)
-            or "Click to set wallpaper",
+            or tr('text.click_to_set_wallpaper'),
             halign="start",
             valign="end",
             margin_start=10,
@@ -67,7 +68,7 @@ class WallColorCategory(widgets.Box):
                             "image/gif",
                         ],
                         default=True,
-                        name="Images (PNG, JPG, WebP, GIF)",
+                        name=tr('text.images_png_jpg_webp_gif'),
                     )
                 ],
             ),
@@ -116,7 +117,7 @@ class WallColorCategory(widgets.Box):
                 hexpand=False,
                 valign="center",
                 vexpand=False,
-                tooltip_text=palette_name,
+                tooltip_text=tr(f"palette.{palette_name}"),
                 child=[
                     widgets.Box(
                         css_classes=["primary"],
@@ -253,8 +254,8 @@ class WallColorCategory(widgets.Box):
             btn.set_overflow(Gtk.Overflow.HIDDEN)
             return btn
 
-        light_btn = make_theme_button("Light", False, "light-preview")
-        dark_btn = make_theme_button("Dark", True, "dark-preview")
+        light_btn = make_theme_button(tr('text.light'), False, "light-preview")
+        dark_btn = make_theme_button(tr('text.dark'), True, "dark-preview")
         self.theme_buttons.extend([light_btn, dark_btn])
         theme_selector_row.append(light_btn)
         theme_selector_row.append(dark_btn)
@@ -310,19 +311,19 @@ class BarCategory(widgets.Box):
             spacing=0,
         )
 
-        self.append(CategoryLabel("Bar", "toolbar"))
+        self.append(CategoryLabel(tr('text.bar'), "toolbar"))
 
         self.append(
             SettingsRow(
-                title="Position",
-                description="Pick a side for the bar to be located.",
+                title=tr('text.position'),
+                description=tr('text.pick_a_side_for_the_bar_to_be_located'),
                 child=[
                     make_toggle_buttons(
                         [
-                            ("Top", "top", "align_vertical_top"),
-                            ("Bottom", "bottom", "align_vertical_bottom"),
-                            ("Left", "left", "align_horizontal_left"),
-                            ("Right", "right", "align_horizontal_right"),
+                            (tr('text.top'), "top", "align_vertical_top"),
+                            (tr('text.bottom'), "bottom", "align_vertical_bottom"),
+                            (tr('text.left'), "left", "align_horizontal_left"),
+                            (tr('text.right'), "right", "align_horizontal_right"),
                         ],
                         lambda: bar.side,
                         BarStyles.setSide,
@@ -335,15 +336,15 @@ class BarCategory(widgets.Box):
 
         self.append(
             SettingsRow(
-                title="Density",
-                description="Pick between 4 different density options.",
+                title=tr('text.density'),
+                description=tr('text.pick_between_4_different_density_options'),
                 child=[
                     make_toggle_buttons(
                         [
-                            ("Cozy", 0, "density_large"),
-                            ("Comfortable", 1, "density_medium"),
-                            ("Compact", 2, "density_small"),
-                            ("Condensed", 3, "list"),
+                            (tr('text.cozy'), 0, "density_large"),
+                            (tr('text.comfortable'), 1, "density_medium"),
+                            (tr('text.compact'), 2, "density_small"),
+                            (tr('text.condensed'), 3, "list"),
                         ],
                         lambda: bar.density,
                         BarStyles.setCompact,
@@ -356,25 +357,25 @@ class BarCategory(widgets.Box):
 
         self.append(
             SettingsRow(
-                title="Extra Modifiers",
-                description="Add extra modifiers to the bar (You can select multiple).",
+                title=tr('text.extra_modifiers'),
+                description=tr('text.add_extra_modifiers_to_the_bar_you_can_select_multiple'),
                 child=[
                     make_independent_toggle_buttons(
                         [
                             (
-                                "Floating",
+                                tr('text.floating'),
                                 bar.get_floating,
                                 BarStyles.setFloating,
                                 "page_header",
                             ),
                             (
-                                "Separated",
+                                tr('text.separated'),
                                 bar.get_separation,
                                 BarStyles.setSeparation,
                                 "more_horiz",
                             ),
                             (
-                                "Centered",
+                                tr('text.centered'),
                                 bar.get_centered,
                                 BarStyles.setBarCenter,
                                 "code",
@@ -388,19 +389,19 @@ class BarCategory(widgets.Box):
 
         self.append(
             SettingsRow(
-                title="Backgrounds",
-                description="Add or remove the backgrounds of the Bar/Modules.",
+                title=tr('text.backgrounds'),
+                description=tr('text.add_or_remove_the_backgrounds_of_the_bar_modules'),
                 child=[
                     make_independent_toggle_buttons(
                         [
                             (
-                                "Bar",
+                                tr('text.bar'),
                                 bar.get_bar_background,
                                 BarStyles.setBarBackground,
                                 "toolbar",
                             ),
                             (
-                                "Modules",
+                                tr('text.modules'),
                                 bar.get_module_backgrounds,
                                 BarStyles.setModuleBackgrounds,
                                 "more_horiz",
@@ -421,27 +422,27 @@ class MiscCategory(widgets.Box):
             vertical=True,
             spacing=0,
             child=[
-                CategoryLabel("Miscellaneous", "more_horiz"),
+                CategoryLabel(tr('text.miscellaneous'), "more_horiz"),
                 SwitchRow(
-                    title="Rounded Shell Corners",
-                    description="Add a curve outside the shell that warps around the screen.",
+                    title=tr('text.rounded_shell_corners'),
+                    description=tr('text.add_a_curve_outside_the_shell_that_warps_around_the_screen'),
                     active=user_settings.interface.misc.shell_corners,
                     on_change=lambda x, active: BarStyles.setShellCorners(active),
                 ),
                 widgets.Separator(),
                 SettingsRow(
-                    title="Rounded Screen Corners",
-                    description="Round the corners of the screen.",
+                    title=tr('text.rounded_screen_corners'),
+                    description=tr('text.round_the_corners_of_the_screen'),
                     child=[
                         make_toggle_buttons(
                             [
-                                ("Disabled", "disabled", "close"),
+                                (tr('text.disabled'), "disabled", "close"),
                                 (
-                                    "When not fullscreen",
+                                    tr('text.when_not_fullscreen'),
                                     "not_fullscreen",
                                     "fullscreen_exit",
                                 ),
-                                ("Always", "always", "check"),
+                                (tr('text.always'), "always", "check"),
                             ],
                             lambda: user_settings.interface.misc.screen_corners,
                             BarStyles.setScreenCorners,

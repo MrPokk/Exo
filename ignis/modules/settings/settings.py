@@ -1,3 +1,4 @@
+from i18n import tr
 from ignis import widgets
 from modules.m3components import Button
 from .tabs import (
@@ -23,7 +24,7 @@ class Settings(widgets.RegularWindow):
             shape="square",
             on_click=lambda x: IgnisApp.get_initialized().reload(),
             css_classes=["reload-button"],
-            tooltip_text="Reload Exo",
+            tooltip_text=tr('text.reload_exo'),
             hexpand=True,
             halign="fill",
             margin_start=10,
@@ -41,14 +42,14 @@ class Settings(widgets.RegularWindow):
         )
 
         self.tabs = {
-            "quick": ("bolt", "Quick"),
-            "appearance": ("palette", "Appearance"),
-            "interface": ("tune", "Interface"),
-            "binds": ("keyboard_command_key", "Keybinds"),
-            "services": ("api", "Services"),
-            "network": ("network_wifi", "Network"),
-            "bluetooth": ("bluetooth", "Bluetooth"),
-            "about": ("info", "System"),
+            "quick": ("bolt", tr('text.quick')),
+            "appearance": ("palette", tr('text.appearance')),
+            "interface": ("tune", tr('text.interface')),
+            "binds": ("keyboard_command_key", tr('text.keybinds')),
+            "services": ("api", tr('text.services')),
+            "network": ("network_wifi", tr('text.network')),
+            "bluetooth": ("bluetooth", tr('text.bluetooth')),
+            "about": ("info", tr('text.system')),
         }
 
         self.active_tab_label = widgets.Label(
@@ -84,7 +85,7 @@ class Settings(widgets.RegularWindow):
             default_height=900,
             hide_on_close=True,
             visible=False,
-            title="Exo Settings",
+            title=tr('text.exo_settings'),
             namespace="Settings",
             child=widgets.Box(
                 vertical=True,
@@ -99,7 +100,7 @@ class Settings(widgets.RegularWindow):
                                 label="settings", css_classes=["header-title-icon"]
                             ),
                             widgets.Label(
-                                label="Exo Settings", css_classes=["header-title"]
+                                label=tr('text.exo_settings'), css_classes=["header-title"]
                             ),
                             widgets.Label(
                                 label=">", css_classes=["breadcrumb-separator"]

@@ -1,3 +1,4 @@
+from i18n import tr
 import os
 import threading
 from gi.repository import GLib, Gtk, Pango
@@ -19,7 +20,7 @@ class WallpaperCategory(widgets.Box):
             vertical=True,
             spacing=0,
             child=[
-                CategoryLabel("Wallpaper", "image"),
+                CategoryLabel(tr('text.wallpaper'), "image"),
             ],
         )
 
@@ -35,7 +36,7 @@ class WallpaperCategory(widgets.Box):
 
         self.wallpaper_filename_label = widgets.Label(
             label=os.path.basename(user_settings.appearance.wallcolors.wallpaper_path)
-            or "Click to set wallpaper",
+            or tr('text.click_to_set_wallpaper'),
             halign="start",
             valign="end",
             margin_start=10,
@@ -62,7 +63,7 @@ class WallpaperCategory(widgets.Box):
                             "image/gif",
                         ],
                         default=True,
-                        name="Images (PNG, JPG, WebP, GIF)",
+                        name=tr('text.images_png_jpg_webp_gif'),
                     )
                 ],
             ),
@@ -92,7 +93,7 @@ class ColorCategory(widgets.Box):
             vertical=True,
             spacing=0,
             child=[
-                CategoryLabel("Colors", "palette"),
+                CategoryLabel(tr('text.colors'), "palette"),
             ],
         )
 
@@ -129,7 +130,7 @@ class ColorCategory(widgets.Box):
                 hexpand=False,
                 valign="center",
                 vexpand=False,
-                tooltip_text=palette_name,
+                tooltip_text=tr(f"palette.{palette_name}"),
                 child=[
                     widgets.Box(
                         css_classes=["primary"],
@@ -244,16 +245,16 @@ class ColorCategory(widgets.Box):
             btn.set_overflow(Gtk.Overflow.HIDDEN)
             return btn
 
-        light_btn = make_theme_button("Light", False, "light-preview")
-        dark_btn = make_theme_button("Dark", True, "dark-preview")
+        light_btn = make_theme_button(tr('text.light'), False, "light-preview")
+        dark_btn = make_theme_button(tr('text.dark'), True, "dark-preview")
         self.theme_buttons.extend([light_btn, dark_btn])
         theme_selector_row.append(light_btn)
         theme_selector_row.append(dark_btn)
 
         self.append(
             SettingsRow(
-                title="Themes",
-                description="Set your theme.",
+                title=tr('text.themes'),
+                description=tr('text.set_your_theme'),
                 vertical=True,
                 child=[theme_selector_row],
                 css_classes=["colors-row"],
@@ -262,8 +263,8 @@ class ColorCategory(widgets.Box):
         self.append(widgets.Separator())
         self.append(
             SwitchRow(
-                title="Auto Dark",
-                description="Automatically set the dark theme based on the time of day.",
+                title=tr('text.auto_dark'),
+                description=tr('text.automatically_set_the_dark_theme_based_on_the_time_of_day'),
                 active=user_settings.appearance.wallcolors.auto_dark.enabled,
                 on_change=lambda x, active: setAutoDark(active),
             )
@@ -271,8 +272,8 @@ class ColorCategory(widgets.Box):
         self.append(widgets.Separator())
         self.append(
             SettingsRow(
-                title="Start Time",
-                description="Time of day to enable dark mode when Auto Dark is enabled.",
+                title=tr('text.start_time'),
+                description=tr('text.time_of_day_to_enable_dark_mode_when_auto_dark_is_enabled'),
                 child=[
                     widgets.SpinButton(
                         min=0,
@@ -300,8 +301,8 @@ class ColorCategory(widgets.Box):
         self.append(widgets.Separator())
         self.append(
             SettingsRow(
-                title="End Time",
-                description="Time of day to disable dark mode when Auto Dark is enabled.",
+                title=tr('text.end_time'),
+                description=tr('text.time_of_day_to_disable_dark_mode_when_auto_dark_is_enabled'),
                 child=[
                     widgets.SpinButton(
                         min=0,
@@ -329,8 +330,8 @@ class ColorCategory(widgets.Box):
         self.append(widgets.Separator())
         self.append(
             SettingsRow(
-                title="Color Schemes",
-                description="Set your color scheme.",
+                title=tr('text.color_schemes'),
+                description=tr('text.set_your_color_scheme'),
                 vertical=True,
                 child=[palette_selector_row],
                 css_classes=["colors-row"],
@@ -364,7 +365,7 @@ class QuickSelectCategory(widgets.Box):
             vertical=True,
             spacing=0,
             child=[
-                CategoryLabel("Quick Select", "image"),
+                CategoryLabel(tr('text.quick_select'), "image"),
             ],
         )
         self.wallpaper_category_ref = wallpaper_category_ref
@@ -376,7 +377,7 @@ class QuickSelectCategory(widgets.Box):
         )
 
         folder_chooser_button = widgets.FileChooserButton(
-            label=widgets.Label(label="Select a Folder"),
+            label=widgets.Label(label=tr('text.select_a_folder')),
             css_classes=["folder-chooser-button"],
             dialog=widgets.FileDialog(
                 select_folder=True,
@@ -396,7 +397,7 @@ class QuickSelectCategory(widgets.Box):
         )
         quick_select_container.append(self.gallery_content_container)
 
-        loading_label = widgets.Label(label="Loading wallpapers...")
+        loading_label = widgets.Label(label=tr('text.loading_wallpapers'))
         self.gallery_content_container.append(loading_label)
 
         self._find_and_create_gallery_async()
@@ -511,7 +512,7 @@ class QuickSelectCategory(widgets.Box):
         else:
             self.gallery_content_container.append(
                 widgets.Label(
-                    label="No wallpapers found in the directory.",
+                    label=tr('text.no_wallpapers_found_in_the_directory'),
                     css_classes=["message"],
                 )
             )
@@ -520,7 +521,7 @@ class QuickSelectCategory(widgets.Box):
 class FontCategory(widgets.Box):
     def __init__(self):
         super().__init__(css_classes=["settings-category"], vertical=True, spacing=0)
-        self.append(CategoryLabel("Fonts", "custom_typography"))
+        self.append(CategoryLabel(tr('text.fonts'), "custom_typography"))
 
         font_dialog = Gtk.FontDialog()
         font_button = Gtk.FontDialogButton(dialog=font_dialog)
@@ -530,7 +531,7 @@ class FontCategory(widgets.Box):
         font_button.set_font_desc(Pango.FontDescription.from_string(font_name))
         self.append(
             SettingsRow(
-                title="Font", description="Select a system font.", child=[font_button]
+                title=tr('text.font'), description=tr('text.select_a_system_font'), child=[font_button]
             )
         )
 

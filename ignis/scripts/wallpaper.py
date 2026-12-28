@@ -1,3 +1,4 @@
+from i18n import tr
 import os
 import asyncio
 import json
@@ -49,7 +50,7 @@ class Wallpaper:
                 )
             )
 
-        send_notification("Wallpaper Set!", str(os.path.basename(path)))
+        send_notification(tr('text.wallpaper_set'), str(os.path.basename(path)))
         user_settings.appearance.wallcolors.set_wallpaper_path(path)
         Wallpaper.generatePreviews()
         utils.Timeout(ms=3000, target=lambda: css_manager.reload_all_css())

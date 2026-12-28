@@ -1,3 +1,4 @@
+from i18n import tr
 from ignis import widgets
 from ignis.window_manager import WindowManager
 from ignis.services.notifications import NotificationService
@@ -45,7 +46,7 @@ class QuickCenter(widgets.RevealerWindow):
                 ),
                 Button.button(
                     icon="clear_all",
-                    label="Clear all",
+                    label=tr('text.clear_all'),
                     halign="end",
                     hexpand=True,
                     on_click=lambda x: notifications.clear_all(),

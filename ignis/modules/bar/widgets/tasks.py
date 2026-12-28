@@ -1,3 +1,4 @@
+from i18n import tr
 from ignis import widgets
 from user_settings import user_settings
 from ignis.services.applications import ApplicationsService
@@ -107,7 +108,7 @@ class Tasks(widgets.Box):
     def _show_window_list_popover(self, windows, parent_widget):
         menu_items = []
         for window in windows:
-            window_title = "Untitled Window"
+            window_title = tr('text.untitled_window')
             if hasattr(window, "title") and window.title:
                 window_title = window.title
 
@@ -179,7 +180,7 @@ class Tasks(widgets.Box):
 
         menu_items.append(
             IgnisMenuItem(
-                label="Unpin from Dock" if app.is_pinned else "Pin to Dock",
+                label=tr('text.unpin_from_dock') if app.is_pinned else tr('text.pin_to_dock'),
                 on_activate=lambda item, app=app: (
                     print(f"Pin/Unpin clicked for app: {app.get_name()}"),
                     app.unpin() if app.is_pinned else app.pin(),
@@ -194,7 +195,7 @@ class Tasks(widgets.Box):
         if is_open:
             menu_items.append(
                 IgnisMenuItem(
-                    label="New Window",
+                    label=tr('text.new_window'),
                     on_activate=lambda item, app=app: (
                         print(f"New Window clicked for app: {app.get_name()}"),
                         app.launch(),

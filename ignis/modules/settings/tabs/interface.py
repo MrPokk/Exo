@@ -1,5 +1,9 @@
+import os
+from i18n import languages, tr
 from warnings import showwarning
+from gi.repository import Gtk
 from ignis import widgets, utils
+from ignis.app import IgnisApp
 from modules.m3components import Button
 from scripts import BarStyles, send_notification, keyboard_layouts, LAYOUTS, SWITCH_OPTIONS
 from user_settings import user_settings
@@ -10,9 +14,6 @@ from ..widgets import (
     SwitchRow,
     SettingsRow,
 )
-from ignis.app import IgnisApp
-
-app = IgnisApp.get_initialized()
 
 
 class KeyboardCategory(widgets.Box):
@@ -21,13 +22,13 @@ class KeyboardCategory(widgets.Box):
             css_classes=["settings-category"],
             vertical=True,
             spacing=0,
-            child=[CategoryLabel("Keyboard", "keyboard")],
+            child=[CategoryLabel(tr('text.keyboard'), "keyboard")],
         )
 
         self.selected_box = widgets.Box(spacing=5, halign="start")
         self.add_button = Button.button(
             icon="add",
-            label="Add Layout",
+            label=tr('text.add_layout'),
             on_click=lambda _: self._toggle_picker(),
             shape="round",
             size="s",
@@ -57,8 +58,8 @@ class KeyboardCategory(widgets.Box):
 
         self.append(
             SettingsRow(
-                title="Keyboard Layouts",
-                description="Layouts enabled for switching. Click a layout to remove it, or use Add Layout to add another one.",
+                title=tr('text.keyboard_layouts'),
+                description=tr('text.layouts_enabled_for_switching_click_a_layout_to_remove_it_or_use_add_layout_to_add_another_one'),
                 vertical=True,
                 child=[self.layouts_container],
             )
@@ -88,8 +89,8 @@ class KeyboardCategory(widgets.Box):
 
         self.append(
             SettingsRow(
-                title="Switch Shortcut",
-                description="Choose how to switch keyboard language. You can enable several at once.",
+                title=tr('text.switch_shortcut'),
+                description=tr('text.choose_how_to_switch_keyboard_language_you_can_enable_several_at_once'),
                 vertical=True,
                 child=[options_grid],
             )
@@ -117,7 +118,7 @@ class KeyboardCategory(widgets.Box):
             chip = widgets.Button(
                 css_classes=["m3-button", "filled", "xs", "round", "layout-chip"],
                 on_click=lambda _, c=code: self._remove_layout(c),
-                tooltip_text="Remove layout",
+                tooltip_text=tr('text.remove_layout'),
                 child=widgets.Box(
                     spacing=4,
                     child=[
@@ -219,19 +220,19 @@ class BarCategory(widgets.Box):
             spacing=0,
         )
 
-        self.append(CategoryLabel("Bar", "toolbar"))
+        self.append(CategoryLabel(tr('text.bar'), "toolbar"))
 
         self.append(
             SettingsRow(
-                title="Position",
-                description="Pick a side for the bar to be located.",
+                title=tr('text.position'),
+                description=tr('text.pick_a_side_for_the_bar_to_be_located'),
                 child=[
                     make_toggle_buttons(
                         [
-                            ("Top", "top", "align_vertical_top"),
-                            ("Bottom", "bottom", "align_vertical_bottom"),
-                            ("Left", "left", "align_horizontal_left"),
-                            ("Right", "right", "align_horizontal_right"),
+                            (tr('text.top'), "top", "align_vertical_top"),
+                            (tr('text.bottom'), "bottom", "align_vertical_bottom"),
+                            (tr('text.left'), "left", "align_horizontal_left"),
+                            (tr('text.right'), "right", "align_horizontal_right"),
                         ],
                         lambda: bar.side,
                         BarStyles.setSide,
@@ -245,15 +246,15 @@ class BarCategory(widgets.Box):
 
         self.append(
             SettingsRow(
-                title="Density",
-                description="Pick between 4 different density options.",
+                title=tr('text.density'),
+                description=tr('text.pick_between_4_different_density_options'),
                 child=[
                     make_toggle_buttons(
                         [
-                            ("Cozy", 0, "density_large"),
-                            ("Comfortable", 1, "density_medium"),
-                            ("Compact", 2, "density_small"),
-                            ("Condensed", 3, "list"),
+                            (tr('text.cozy'), 0, "density_large"),
+                            (tr('text.comfortable'), 1, "density_medium"),
+                            (tr('text.compact'), 2, "density_small"),
+                            (tr('text.condensed'), 3, "list"),
                         ],
                         lambda: bar.density,
                         BarStyles.setCompact,
@@ -267,25 +268,25 @@ class BarCategory(widgets.Box):
 
         self.append(
             SettingsRow(
-                title="Extra Modifiers",
-                description="Add extra modifiers to the bar (You can select multiple).",
+                title=tr('text.extra_modifiers'),
+                description=tr('text.add_extra_modifiers_to_the_bar_you_can_select_multiple'),
                 child=[
                     make_independent_toggle_buttons(
                         [
                             (
-                                "Floating",
+                                tr('text.floating'),
                                 bar.get_floating,
                                 BarStyles.setFloating,
                                 "page_header",
                             ),
                             (
-                                "Separated",
+                                tr('text.separated'),
                                 bar.get_separation,
                                 BarStyles.setSeparation,
                                 "more_horiz",
                             ),
                             (
-                                "Centered",
+                                tr('text.centered'),
                                 bar.get_centered,
                                 BarStyles.setBarCenter,
                                 "code",
@@ -300,19 +301,19 @@ class BarCategory(widgets.Box):
 
         self.append(
             SettingsRow(
-                title="Backgrounds",
-                description="Add or remove the backgrounds of the Bar/Modules.",
+                title=tr('text.backgrounds'),
+                description=tr('text.add_or_remove_the_backgrounds_of_the_bar_modules'),
                 child=[
                     make_independent_toggle_buttons(
                         [
                             (
-                                "Bar",
+                                tr('text.bar'),
                                 bar.get_bar_background,
                                 BarStyles.setBarBackground,
                                 "toolbar",
                             ),
                             (
-                                "Modules",
+                                tr('text.modules'),
                                 bar.get_module_backgrounds,
                                 BarStyles.setModuleBackgrounds,
                                 "more_horiz",
@@ -333,11 +334,11 @@ class Bar2Category(widgets.Box):
             spacing=0,
         )
 
-        self.append(CategoryLabel("Second Bar", "bottom_navigation"))
+        self.append(CategoryLabel(tr('text.second_bar'), "bottom_navigation"))
 
         self.append(
             SettingsRow(
-                description="The second bar will be automatically enabled if any modules are located in it.\nIt will automatically be disabled if there are no modules located in it.\nNote: If any disabled modules are located in the second bar, it will still be enabled.",
+                description=tr('text.the_second_bar_will_be_automatically_enabled_if_any_modules_are_located_in_it_it_will_automatically_be_disabled_if_there_are_no_modules_located_in_it_note_if_any_disabled_modules_are_located_in_the_second_bar_it_will_still_be_enabled'),
             )
         )
 
@@ -345,15 +346,15 @@ class Bar2Category(widgets.Box):
 
         self.append(
             SettingsRow(
-                title="Position",
-                description="Pick a side for the bar to be located.",
+                title=tr('text.position'),
+                description=tr('text.pick_a_side_for_the_bar_to_be_located'),
                 child=[
                     make_toggle_buttons(
                         [
-                            ("Top", "top", "align_vertical_top"),
-                            ("Bottom", "bottom", "align_vertical_bottom"),
-                            ("Left", "left", "align_horizontal_left"),
-                            ("Right", "right", "align_horizontal_right"),
+                            (tr('text.top'), "top", "align_vertical_top"),
+                            (tr('text.bottom'), "bottom", "align_vertical_bottom"),
+                            (tr('text.left'), "left", "align_horizontal_left"),
+                            (tr('text.right'), "right", "align_horizontal_right"),
                         ],
                         lambda: bar.side,
                         BarStyles.setSide,
@@ -368,15 +369,15 @@ class Bar2Category(widgets.Box):
 
         self.append(
             SettingsRow(
-                title="Density",
-                description="Pick between 4 different density options.",
+                title=tr('text.density'),
+                description=tr('text.pick_between_4_different_density_options'),
                 child=[
                     make_toggle_buttons(
                         [
-                            ("Cozy", 0, "density_large"),
-                            ("Comfortable", 1, "density_medium"),
-                            ("Compact", 2, "density_small"),
-                            ("Condensed", 3, "list"),
+                            (tr('text.cozy'), 0, "density_large"),
+                            (tr('text.comfortable'), 1, "density_medium"),
+                            (tr('text.compact'), 2, "density_small"),
+                            (tr('text.condensed'), 3, "list"),
                         ],
                         lambda: bar.density,
                         BarStyles.setCompact,
@@ -391,25 +392,25 @@ class Bar2Category(widgets.Box):
 
         self.append(
             SettingsRow(
-                title="Extra Modifiers",
-                description="Add extra modifiers to the bar (You can select multiple).",
+                title=tr('text.extra_modifiers'),
+                description=tr('text.add_extra_modifiers_to_the_bar_you_can_select_multiple'),
                 child=[
                     make_independent_toggle_buttons(
                         [
                             (
-                                "Floating",
+                                tr('text.floating'),
                                 bar.get_floating,
                                 BarStyles.setFloating,
                                 "page_header",
                             ),
                             (
-                                "Separated",
+                                tr('text.separated'),
                                 bar.get_separation,
                                 BarStyles.setSeparation,
                                 "more_horiz",
                             ),
                             (
-                                "Centered",
+                                tr('text.centered'),
                                 bar.get_centered,
                                 BarStyles.setBarCenter,
                                 "code",
@@ -425,19 +426,19 @@ class Bar2Category(widgets.Box):
 
         self.append(
             SettingsRow(
-                title="Backgrounds",
-                description="Add or remove the backgrounds of the Bar/Modules.",
+                title=tr('text.backgrounds'),
+                description=tr('text.add_or_remove_the_backgrounds_of_the_bar_modules'),
                 child=[
                     make_independent_toggle_buttons(
                         [
                             (
-                                "Bar",
+                                tr('text.bar'),
                                 bar.get_bar_background,
                                 BarStyles.setBarBackground,
                                 "toolbar",
                             ),
                             (
-                                "Modules",
+                                tr('text.modules'),
                                 bar.get_module_backgrounds,
                                 BarStyles.setModuleBackgrounds,
                                 "more_horiz",
@@ -455,7 +456,7 @@ class BarModuleSettings(SettingsRow):
         self._widget_name = widget_name
 
         super().__init__(
-            title=f"{name} Widget",
+            title=tr("bar.widget", name=name),
             description=description,
             css_classes=["module-options"],
             child=[
@@ -483,9 +484,9 @@ class BarModuleSettings(SettingsRow):
                     child=[
                         make_toggle_buttons(
                             [
-                                ("Start", 0),
-                                ("Center", 1),
-                                ("End", 2),
+                                (tr('text.start'), 0),
+                                (tr('text.center'), 1),
+                                (tr('text.end'), 2),
                             ],
                             lambda: getattr(
                                 user_settings.interface.modules.location,
@@ -527,65 +528,65 @@ class BarModulesCategory(widgets.Box):
             vertical=True,
             spacing=0,
             child=[
-                CategoryLabel("Bar Modules", "dashboard_2"),
+                CategoryLabel(tr('text.bar_modules'), "dashboard_2"),
             ],
         )
 
         modules = {
             "launcher": {
-                "name": "Launcher",
+                "name": tr('text.launcher'),
                 "widget": "launcher",
-                "description": "Button to open the Launcher.",
+                "description": tr('text.button_to_open_the_launcher'),
             },
             "window_info": {
-                "name": "Window Info",
+                "name": tr('text.window_info'),
                 "widget": "window_info",
-                "description": "Shows information about the active window.",
+                "description": tr('text.shows_information_about_the_active_window'),
             },
             "media": {
-                "name": "Media",
+                "name": tr('text.media'),
                 "widget": "media",
-                "description": "Shows the currently playing media with controls.",
+                "description": tr('text.shows_the_currently_playing_media_with_controls'),
             },
             "workspaces": {
-                "name": "Workspaces",
+                "name": tr('text.workspaces'),
                 "widget": "workspaces",
-                "description": "Shows a list of workspaces.",
+                "description": tr('text.shows_a_list_of_workspaces'),
             },
             "tasks": {
-                "name": "Tasks",
+                "name": tr('text.tasks'),
                 "widget": "tasks",
-                "description": "Shows pinned and currently running applications.",
+                "description": tr('text.shows_pinned_and_currently_running_applications'),
             },
             "recording_indicator": {
-                "name": "Recording Indicator",
+                "name": tr('text.recording_indicator'),
                 "widget": "recording_indicator",
-                "description": "Shows the current recording status.",
+                "description": tr('text.shows_the_current_recording_status'),
             },
             "systeminfotray": {
-                "name": "System Tray",
+                "name": tr('text.system_tray'),
                 "widget": "systeminfotray",
-                "description": "Shows system tray icons.",
+                "description": tr('text.shows_system_tray_icons'),
             },
             "clock": {
-                "name": "Clock",
+                "name": tr('text.clock'),
                 "widget": "clock",
-                "description": "Shows the current time and date.",
+                "description": tr('text.shows_the_current_time_and_date'),
             },
             "window_mode": {
-                "name": "Window Mode",
+                "name": tr('text.window_mode'),
                 "widget": "window_mode",
-                "description": "Toggle tiling/desktop mode and minimize the focused window.",
+                "description": tr('text.toggle_tiling_desktop_mode_and_minimize_the_focused_window'),
             },
             "minimized_windows": {
-                "name": "Minimized Windows",
+                "name": tr('text.minimized_windows'),
                 "widget": "minimized_windows",
-                "description": "Shows minimized windows and restores them on click.",
+                "description": tr('text.shows_minimized_windows_and_restores_them_on_click'),
             },
             "keyboard_layout": {
-                "name": "Language Indicator",
+                "name": tr('text.language_indicator'),
                 "widget": "keyboard_layout",
-                "description": "Shows the current keyboard language. Click to switch.",
+                "description": tr('text.shows_the_current_keyboard_language_click_to_switch'),
             },
         }
 
@@ -608,16 +609,16 @@ class ExtraBarCategory(widgets.Box):
             vertical=True,
             spacing=0,
             child=[
-                CategoryLabel("Extra Module Options", "settings"),
+                CategoryLabel(tr('text.extra_module_options'), "settings"),
                 SettingsRow(
-                    title="Workspace Indicator Style",
-                    description="Pick between 3 different Workspace Indicator styles.",
+                    title=tr('text.workspace_indicator_style'),
+                    description=tr('text.pick_between_3_different_workspace_indicator_styles'),
                     child=[
                         make_toggle_buttons(
                             [
-                                ("Icons", "windows", "photo"),
-                                ("Numbers", "numbers", "counter_1"),
-                                ("Dots", "dots", "more_horiz"),
+                                (tr('text.icons'), "windows", "photo"),
+                                (tr('text.numbers'), "numbers", "counter_1"),
+                                (tr('text.dots'), "dots", "more_horiz"),
                             ],
                             lambda: self.options.workspaces_style,
                             BarStyles.setWorkspacesStyle,
@@ -627,16 +628,16 @@ class ExtraBarCategory(widgets.Box):
                 ),
                 widgets.Separator(),
                 SwitchRow(
-                    title="Fixed Workspaces",
-                    description="Show a specific amount of workspaces",
+                    title=tr('text.fixed_workspaces'),
+                    description=tr('text.show_a_specific_amount_of_workspaces'),
                     active=self.options.fixed_workspaces_enabled,
                     on_change=lambda x,
                     active: self.options.set_fixed_workspaces_enabled(active),
                 ),
                 widgets.Separator(),
                 SettingsRow(
-                    title="Fixed Workspaces Amount",
-                    description="How many workspaces to show.",
+                    title=tr('text.fixed_workspaces_amount'),
+                    description=tr('text.how_many_workspaces_to_show'),
                     child=[
                         widgets.SpinButton(
                             min=1,
@@ -650,22 +651,22 @@ class ExtraBarCategory(widgets.Box):
                 ),
                 widgets.Separator(),
                 SwitchRow(
-                    title="Use 24 hour time",
-                    description="Toggle between 12-hour (AM/PM) and 24-hour time formats.",
+                    title=tr('text.use_24_hour_time'),
+                    description=tr('text.toggle_between_12_hour_am_pm_and_24_hour_time_formats'),
                     active=self.options.military_time,
                     on_change=lambda x, active: BarStyles.setMilitaryTime(active),
                 ),
                 widgets.Separator(),
                 SwitchRow(
-                    title="Show the date",
-                    description="Toggle the visibility of the date in the bar.",
+                    title=tr('text.show_the_date'),
+                    description=tr('text.toggle_the_visibility_of_the_date_in_the_bar'),
                     active=self.options.show_date,
                     on_change=lambda x, active: BarStyles.setDateVisibility(active),
                 ),
                 widgets.Separator(),
                 SwitchRow(
-                    title="Swap the day and month",
-                    description="Use the American date format.",
+                    title=tr('text.swap_the_day_and_month'),
+                    description=tr('text.use_the_american_date_format'),
                     active=self.options.day_month_swapped,
                     on_change=lambda x, active: BarStyles.setDayMonthSwapped(active),
                 ),
@@ -682,27 +683,27 @@ class MiscCategory(widgets.Box):
             vertical=True,
             spacing=0,
             child=[
-                CategoryLabel("Miscellaneous", "more_horiz"),
+                CategoryLabel(tr('text.miscellaneous'), "more_horiz"),
                 SwitchRow(
-                    title="Rounded Shell Corners",
-                    description="Add a curve outside the shell that warps around the screen.",
+                    title=tr('text.rounded_shell_corners'),
+                    description=tr('text.add_a_curve_outside_the_shell_that_warps_around_the_screen'),
                     active=user_settings.interface.misc.shell_corners,
                     on_change=lambda x, active: BarStyles.setShellCorners(active),
                 ),
                 widgets.Separator(),
                 SettingsRow(
-                    title="Rounded Screen Corners",
-                    description="Round the corners of the screen.",
+                    title=tr('text.rounded_screen_corners'),
+                    description=tr('text.round_the_corners_of_the_screen'),
                     child=[
                         make_toggle_buttons(
                             [
-                                ("Disabled", "disabled", "close"),
+                                (tr('text.disabled'), "disabled", "close"),
                                 (
-                                    "When not fullscreen",
+                                    tr('text.when_not_fullscreen'),
                                     "not_fullscreen",
                                     "fullscreen_exit",
                                 ),
-                                ("Always", "always", "check"),
+                                (tr('text.always'), "always", "check"),
                             ],
                             lambda: user_settings.interface.misc.screen_corners,
                             BarStyles.setScreenCorners,
@@ -724,6 +725,54 @@ class InterfaceTab(widgets.Box):
             halign="center",
             width_request=800,
         )
+        choices = {
+            "system": tr("language.system").strip(),
+            **{code: name.strip() for code, name in languages().items()},
+        }
+        codes = list(choices)
+        selected = user_settings.interface.language
+        current = selected if selected in codes else "system"
+        options = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        popover = Gtk.Popover(has_arrow=False, child=options)
+        popover.set_offset(0, 8)
+        for code, name in choices.items():
+            option = Gtk.Button(child=Gtk.Label(label=name, xalign=0))
+            option.add_css_class("language-option")
+            if code == current:
+                option.add_css_class("selected")
+            option.connect(
+                "clicked",
+                lambda _, code=code: (popover.popdown(), self._set_language(code)),
+            )
+            options.append(option)
+
+        header = Gtk.Box(spacing=8)
+        header.append(Gtk.Label(label=choices[current], xalign=0, hexpand=True))
+        header.append(Gtk.Image(icon_name="pan-down-symbolic"))
+        chooser = Gtk.MenuButton(popover=popover, child=header)
+        chooser.add_css_class("language-dropdown")
+        chooser.set_size_request(180, -1)
+        chooser.set_halign(Gtk.Align.END)
+        self.append(
+            widgets.Box(
+                vertical=False,
+                spacing=12,
+                valign="center",
+                css_classes=["settings-row", "language-row"],
+                child=[
+                    widgets.Label(
+                        label=tr("language.title"),
+                        css_classes=["settings-row-title"],
+                        wrap=True,
+                        wrap_mode="word_char",
+                        halign="start",
+                        hexpand=True,
+                    ),
+                    chooser,
+                ],
+                halign="fill",
+            )
+        )
         self.append(KeyboardCategory())
         self.append(BarCategory())
         self.append(Bar2Category())
@@ -732,3 +781,13 @@ class InterfaceTab(widgets.Box):
         self.append(MiscCategory())
         self.hexpand = True
         self.vexpand = True
+
+    @staticmethod
+    def _set_language(code):
+        if user_settings.interface.language == code:
+            return
+        user_settings.interface.language = code
+        user_settings.save_to_file(
+            os.path.expanduser("~/.config/ignis/user_settings.json")
+        )
+        IgnisApp.get_initialized().reload()

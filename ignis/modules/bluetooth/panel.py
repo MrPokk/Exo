@@ -1,3 +1,4 @@
+from i18n import tr
 from gi.repository import GLib
 from ignis import widgets
 from ignis.window_manager import WindowManager
@@ -39,7 +40,7 @@ class BluetoothPanel(widgets.RevealerWindow):
                     css_classes=["m3-icon", "bluetooth-panel-icon"],
                 ),
                 widgets.Label(
-                    label="Bluetooth",
+                    label=tr('text.bluetooth'),
                     css_classes=["bluetooth-panel-title"],
                     hexpand=True,
                     halign="start",
@@ -72,7 +73,7 @@ class BluetoothPanel(widgets.RevealerWindow):
 
         self.scan_button = Button.button(
             icon="bluetooth_searching",
-            label="Scan for devices",
+            label=tr('text.scan_for_devices'),
             type="tonal",
             size="xs",
             hexpand=True,
@@ -239,26 +240,26 @@ class BluetoothPanel(widgets.RevealerWindow):
         if not self.service.available:
             self.scan_button.set_visible(False)
             self.scroll.set_visible(True)
-            self._set_message("No Bluetooth adapter found.")
+            self._set_message(tr('text.no_bluetooth_adapter_found'))
             return
 
         self.scan_button.set_visible(True)
         if self.service.discovering:
-            self.scan_button.set_label("Stop scanning")
+            self.scan_button.set_label(tr('text.stop_scanning'))
             self.scan_button.set_icon("stop")
         else:
-            self.scan_button.set_label("Scan for devices")
+            self.scan_button.set_label(tr('text.scan_for_devices'))
             self.scan_button.set_icon("bluetooth_searching")
 
         if not self.service.powered:
             self.scroll.set_visible(True)
-            self._set_message("Bluetooth is off.")
+            self._set_message(tr('text.bluetooth_is_off'))
             return
 
         devices = self.service.devices
         if not devices:
             self.scroll.set_visible(True)
-            self._set_message("No devices found.")
+            self._set_message(tr('text.no_devices_found'))
             return
 
         self.scroll.set_visible(True)
@@ -296,7 +297,7 @@ class BluetoothPanel(widgets.RevealerWindow):
         status_box = widgets.Box(spacing=6, halign="start", valign="center")
         status_box.append(
             widgets.Label(
-                label="Connected" if device.connected else "Not connected",
+                label=tr('text.connected') if device.connected else tr('text.not_connected'),
                 css_classes=[
                     "bluetooth-device-status",
                     "connected" if device.connected else "disconnected",
@@ -333,21 +334,19 @@ class BluetoothPanel(widgets.RevealerWindow):
 
         if device.connected:
             action_button = Button.button(
-                label="Disconnect",
+                label=tr('text.disconnect'),
                 type="tonal",
                 size="xs",
-                width_request=116,
-                height_request=34,
+
                 valign="center",
                 on_click=lambda *_, d=device: self.service.disconnect_device(d),
             )
         else:
             action_button = Button.button(
-                label="Connect",
+                label=tr('text.connect'),
                 type="filled",
                 size="xs",
-                width_request=116,
-                height_request=34,
+
                 valign="center",
                 on_click=lambda *_, d=device: self.service.connect_device(d),
             )

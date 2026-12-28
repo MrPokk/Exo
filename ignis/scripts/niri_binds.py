@@ -1,3 +1,4 @@
+from i18n import tr
 import os
 import re
 import stat
@@ -9,7 +10,7 @@ from ignis.command_manager import CommandManager
 # Keys are the exact action bodies used in binds.kdl.
 ACTION_GROUPS = [
     (
-        "Navigation",
+        "binds.group.navigation",
         "explore",
         [
             ("focus-column-left", "Focus column left"),
@@ -28,7 +29,7 @@ ACTION_GROUPS = [
         ],
     ),
     (
-        "Workspaces",
+        "binds.group.workspaces",
         "view_week",
         [
             ("focus-workspace 1", "Workspace 1"),
@@ -45,7 +46,7 @@ ACTION_GROUPS = [
         ],
     ),
     (
-        "Movement",
+        "binds.group.movement",
         "open_with",
         [
             ("move-column-left", "Move column left"),
@@ -67,7 +68,7 @@ ACTION_GROUPS = [
         ],
     ),
     (
-        "Layout & Windows",
+        "binds.group.layout",
         "open_in_full",
         [
             ("switch-preset-column-width", "Cycle preset column width"),
@@ -95,7 +96,7 @@ ACTION_GROUPS = [
         ],
     ),
     (
-        "Applications",
+        "binds.group.applications",
         "apps",
         [
             ('spawn "ignis" "toggle-window" "Launcher"', "Application launcher"),
@@ -475,7 +476,7 @@ def _validate():
     if result.returncode == 0:
         return True, ""
     message = (result.stderr or result.stdout or "").strip()
-    return False, message or "niri validate failed"
+    return False, message or tr("binds.validation_failed")
 
 
 def _reload_niri():
@@ -536,14 +537,14 @@ def get_conflicts():
 def set_action_combo(action, combo):
     combo = combo.strip()
     if not combo:
-        return False, "Empty shortcut"
+        return False, tr('binds.empty')
 
     path = _find_binds_file()
     try:
         with open(path) as f:
             content = f.read()
     except OSError as error:
-        return False, f"Unable to read binds file: {error}"
+        return False, tr('binds.read', error=error)
 
     lines = content.splitlines(keepends=True)
     entries = _parse_entries_lines(lines)
@@ -556,7 +557,7 @@ def set_action_combo(action, combo):
             label = ACTION_LABELS.get(entry["action"], entry["action"])
             return (
                 False,
-                f"Conflict: {combo} is already assigned to \"{label}\" ({entry['action']})",
+                tr("binds.collision", combo=combo, label=label, action=entry["action"]),
             )
 
     new_content = _replace_action_updates(content, {action: combo})
@@ -566,11 +567,11 @@ def set_action_combo(action, combo):
         conflicts_text = "; ".join(
             f"{c[0]}: {', '.join(c[1])}" for c in conflicts
         )
-        return False, f"Shortcut conflicts: {conflicts_text}"
+        return False, tr('binds.conflicts', details=conflicts_text)
 
     ok, message = _apply_changes({path: new_content})
     if not ok:
-        return False, f"niri validate: {message}"
+        return False, tr('binds.validation', message=message)
     return True, ""
 
 
@@ -640,14 +641,14 @@ def detect_preset():
 def apply_preset(name):
     preset = PRESETS.get(name)
     if preset is None:
-        return False, f"Unknown preset: {name}"
+        return False, tr('binds.unknown', name=name)
 
     binds_path = _find_binds_file()
     try:
         with open(binds_path) as f:
             binds_content = f.read()
     except OSError as error:
-        return False, f"Unable to read binds file: {error}"
+        return False, tr('binds.read', error=error)
 
     new_binds = _replace_action_updates(binds_content, preset["combos"])
     new_entries = _parse_entries_lines(new_binds.splitlines(keepends=True))
@@ -656,7 +657,7 @@ def apply_preset(name):
         conflicts_text = "; ".join(
             f"{c[0]}: {', '.join(c[1])}" for c in conflicts
         )
-        return False, f"Shortcut conflicts: {conflicts_text}"
+        return False, tr('binds.conflicts', details=conflicts_text)
 
     changes = {binds_path: new_binds}
     layout_path = _find_layout_file()
@@ -676,7 +677,7 @@ def apply_preset(name):
 
     ok, message = _apply_changes(changes)
     if not ok:
-        return False, f"niri validate: {message}"
+        return False, tr('binds.validation', message=message)
     return True, ""
 
 

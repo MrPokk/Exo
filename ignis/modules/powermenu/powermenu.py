@@ -1,3 +1,4 @@
+from i18n import tr
 import asyncio
 from ignis import widgets
 from ignis import utils
@@ -42,24 +43,24 @@ class PowerMenu(widgets.RevealerWindow):
             child=[
                 PowerMenuButton(
                     icon="power_settings_new",
-                    label="Power Off",
+                    label=tr('text.power_off'),
                     command="shutdown now || systemctl poweroff",
                 ),
                 PowerMenuButton(
                     icon="restart_alt",
-                    label="Reboot",
+                    label=tr('text.reboot'),
                     command="reboot || systemctl reboot",
                 ),
                 PowerMenuButton(
                     icon="logout",
-                    label="Log Out",
+                    label=tr('text.log_out'),
                     command="niri msg action quit || loginctl terminate-user ''",
                 ),
                 PowerMenuButton(
-                    icon="dark_mode", label="Sleep", command="systemctl suspend"
+                    icon="dark_mode", label=tr('text.sleep'), command="systemctl suspend"
                 ),
                 PowerMenuButton(
-                    icon="frame_reload", label="Restart Exo", command="ignis reload"
+                    icon="frame_reload", label=tr('text.restart_exo'), command="ignis reload"
                 ),
             ],
         )

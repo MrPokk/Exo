@@ -1,3 +1,4 @@
+from i18n import tr
 from gi.repository import Gtk
 from ignis.menu_model import IgnisMenuItem, IgnisMenuModel, IgnisMenuSeparator
 from ignis.services.applications import ApplicationsService
@@ -104,7 +105,7 @@ class AppItem(widgets.Button):
             IgnisMenuItem(label=self._application.name, enabled=False),
             IgnisMenuSeparator(),
             IgnisMenuItem(
-                label="Unpin App" if self._application.is_pinned else "Pin App",
+                label=tr('text.unpin_app') if self._application.is_pinned else tr('text.pin_app'),
                 on_activate=lambda item, app=self._application: (
                     self.__unpin_app() if app.is_pinned else self.__pin_app()
                 ),
@@ -174,7 +175,7 @@ class PinnedAppItem(widgets.Button):
             IgnisMenuItem(label=self._application.name, enabled=False),
             IgnisMenuSeparator(),
             IgnisMenuItem(
-                label="Unpin App" if self._application.is_pinned else "Pin App",
+                label=tr('text.unpin_app') if self._application.is_pinned else tr('text.pin_app'),
                 on_activate=lambda item, app=self._application: (
                     self.__unpin_app() if app.is_pinned else self.__pin_app()
                 ),
@@ -239,7 +240,7 @@ class Launcher(widgets.Window):
             vexpand=True,
         )
         self._pin_hint_label = widgets.Label(
-            label="Right click on an item to pin it.",
+            label=tr('text.right_click_on_an_item_to_pin_it'),
             css_classes=["pin-hint-label"],
             valign="start",
             vexpand=True,
@@ -256,7 +257,7 @@ class Launcher(widgets.Window):
         search_icon = widgets.Label(label="search", css_classes=["icon", "search-icon"])
 
         self._entry = widgets.Entry(
-            placeholder_text="Search",
+            placeholder_text=tr('text.search'),
             css_classes=["launcher-search"],
             on_change=self.__search,
             on_accept=self.__on_accept,

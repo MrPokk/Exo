@@ -1,3 +1,4 @@
+from i18n import tr
 import datetime
 from ignis import widgets, utils
 from user_settings import user_settings
@@ -17,7 +18,7 @@ class RecordingIndicator:
             on_click=lambda _: self.handle_click(),
             on_right_click=lambda _: self.handle_right_click(),
             css_classes=["recording-indicator"],
-            tooltip_text="Click to start/stop recording. \nRight click to pause/unpause.",
+            tooltip_text=tr('text.click_to_start_stop_recording_right_click_to_pause_unpause'),
         )
         self.container.set_name("recording-indicator")
 

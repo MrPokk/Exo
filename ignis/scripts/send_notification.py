@@ -1,8 +1,8 @@
 import asyncio
-from ignis import utils
+
 
 def send_notification(summary: str, body: str = None):
+    args = ["notify-send", "-a", "Exo", "--", summary]
     if body:
-        asyncio.create_task(utils.exec_sh_async(f"notify-send -a 'Exo' '{summary}' '{body}'"))
-    else:
-        asyncio.create_task(utils.exec_sh_async(f"notify-send -a 'Exo' '{summary}'"))
+        args.append(body)
+    asyncio.create_task(asyncio.create_subprocess_exec(*args))

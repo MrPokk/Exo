@@ -1,3 +1,4 @@
+from i18n import tr
 import json
 import os
 import re
@@ -273,7 +274,7 @@ class WindowModes:
                     "id": window.get("id"),
                     "title": window.get("title")
                     or window.get("app_id")
-                    or "Untitled Window",
+                    or tr('text.untitled_window'),
                     "app_id": window.get("app_id"),
                 }
             )

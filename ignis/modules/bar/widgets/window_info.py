@@ -1,3 +1,4 @@
+from i18n import tr
 from ignis import widgets, utils
 from ignis.services.niri import NiriService
 from ignis.services.applications import ApplicationsService
@@ -53,8 +54,8 @@ class WindowInfo:
         FALLBACK_ICON = "application-x-executable-symbolic"
 
         if self.niri.is_available:
-            self.title = self.niri.active_window.title or "Empty Workspace"
-            self.app_id = self.niri.active_window.app_id or "Desktop"
+            self.title = self.niri.active_window.title or tr('text.empty_workspace')
+            self.app_id = self.niri.active_window.app_id or tr('text.desktop')
 
         self.title_label.set_label(self.title)
         self.appid_label.set_label(self.app_id)

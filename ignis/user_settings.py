@@ -32,6 +32,8 @@ class UserSettings(OptionsManager):
         wallcolors = WallpaperColors()
 
     class Interface(OptionsGroup):
+        language: str = "system"
+
         class Modules(OptionsGroup):
             class Locations(OptionsGroup):
                 launcher: int = 0

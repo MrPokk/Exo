@@ -1,3 +1,4 @@
+@use "sass:color";
 @use "../colors";
 
 // Settings Window
@@ -149,6 +150,7 @@
     border-radius: 16px;
 
     .settings-row-header {
+        min-width: 0;
         .settings-row-title {
             font-weight: 400;
             font-size: 1rem;
@@ -254,4 +256,53 @@
         background-color: colors.$error_container;
         color: colors.$on_error_container;
     }
+}
+
+.language-dropdown {
+    > button {
+        min-height: 42px;
+        padding: 0 12px;
+        border: none;
+        border-radius: 12px;
+        box-shadow: none;
+        background-color: colors.$surface_container_highest;
+        color: colors.$on_surface;
+        font-weight: 500;
+    }
+
+    > popover > contents {
+        min-width: 164px;
+        padding: 8px;
+        border: none;
+        border-radius: 12px;
+        background-color: colors.$surface_container_highest;
+    }
+
+    .language-option {
+        padding: 8px 12px;
+        border: none;
+        border-radius: 8px;
+        box-shadow: none;
+        background: transparent;
+        color: colors.$on_surface;
+        transition: background-color 150ms;
+
+        &:hover {
+            background-color: color.mix(colors.$on_surface, colors.$surface_container_highest, 8%);
+        }
+
+        &.selected {
+            background-color: colors.$secondary_container;
+            color: colors.$on_secondary_container;
+        }
+
+        &.selected:hover {
+            background-color: color.mix(colors.$on_surface, colors.$secondary_container, 8%);
+            color: colors.$on_secondary_container;
+        }
+    }
+}
+
+.language-row {
+    min-width: 0;
 }

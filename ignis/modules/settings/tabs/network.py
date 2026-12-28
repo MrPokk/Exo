@@ -1,3 +1,4 @@
+from i18n import tr
 import asyncio
 import subprocess
 import os
@@ -31,14 +32,14 @@ class NetworkTab(widgets.Box):
                 vertical=True,
                 spacing=0,
                 child=[
-                    CategoryLabel("Miscellaneous"),
+                    CategoryLabel(tr('text.miscellaneous')),
                     SettingsRow(
-                        title="Open Network Settings",
-                        description="Open the network panel in the GNOME Settings application for advanced configuration.",
+                        title=tr('text.open_network_settings'),
+                        description=tr('text.open_the_network_panel_in_the_gnome_settings_application_for_advanced_configuration'),
                         child=[
                             Button.button(
                                 icon="barefoot",
-                                label="Open Settings",
+                                label=tr('text.open_settings'),
                                 on_click=lambda x: self._open_gnome_settings(),
                                 hexpand=False,
                                 halign="start",
@@ -47,12 +48,12 @@ class NetworkTab(widgets.Box):
                     ),
                     widgets.Separator(),
                     SettingsRow(
-                        title="Refresh Network Status",
-                        description="Manually refresh the status of all network connections.",
+                        title=tr('text.refresh_network_status'),
+                        description=tr('text.manually_refresh_the_status_of_all_network_connections'),
                         child=[
                             Button.button(
                                 icon="refresh",
-                                label="Refresh",
+                                label=tr('text.refresh'),
                                 on_click=lambda x: asyncio.create_task(
                                     self.update_ui()
                                 ),
@@ -80,7 +81,7 @@ class NetworkTab(widgets.Box):
 
         eth_connected = self.network_service.ethernet.is_connected
         self.ethernet_status_label.label = (
-            "Connected" if eth_connected else "Disconnected"
+            tr('text.connected') if eth_connected else tr('text.disconnected')
         )
         self.ethernet_status_label.set_css_classes(
             ["status-label", "connected" if eth_connected else "disconnected"]
@@ -100,7 +101,7 @@ class NetworkTab(widgets.Box):
             if not found_aps:
                 self.wifi_list_box.append(
                     widgets.Label(
-                        label="No networks found.",
+                        label=tr('text.no_networks_found'),
                         halign="center",
                         vexpand=True,
                         css_classes=["no-networks-label"],
@@ -111,7 +112,7 @@ class NetworkTab(widgets.Box):
                     self.wifi_list_box.append(self.create_access_point_row(ap))
         else:
             self.wifi_list_box.append(
-                widgets.Label(label="Wi-Fi is disabled.", halign="center", vexpand=True)
+                widgets.Label(label=tr('text.wi_fi_is_disabled'), halign="center", vexpand=True)
             )
 
     def _open_gnome_settings(self):
@@ -120,7 +121,7 @@ class NetworkTab(widgets.Box):
             env["XDG_CURRENT_DESKTOP"] = "GNOME"
             subprocess.Popen(["gnome-control-center", "network"], env=env)
         except FileNotFoundError:
-            send_notification("Error", "GNOME Control Center not found.")
+            send_notification(tr('text.error'), tr('text.gnome_control_center_not_found'))
 
     def _get_wifi_icon_name(self, ap):
         is_secured = ap.security != ""
@@ -164,7 +165,7 @@ class NetworkTab(widgets.Box):
 
         if ap.is_connected:
             row_content.append(
-                widgets.Label(label="Connected", css_classes=["connected-status-label"])
+                widgets.Label(label=tr('text.connected'), css_classes=["connected-status-label"])
             )
             row_button = widgets.Button(
                 on_click=lambda *_: asyncio.create_task(
@@ -186,11 +187,11 @@ class NetworkTab(widgets.Box):
 
     def create_network_category(self):
         box = widgets.Box(css_classes=["settings-category"], vertical=True, spacing=0)
-        box.append(CategoryLabel("Wi-Fi & Ethernet"))
+        box.append(CategoryLabel(tr('text.wi_fi_ethernet')))
 
         self.wifi_switch_row = SwitchRow(
-            title="Wi-Fi",
-            description="Toggle Wi-Fi on or off.",
+            title=tr('text.wi_fi'),
+            description=tr('text.toggle_wi_fi_on_or_off'),
             active=self.network_service.wifi.enabled,
             on_change=lambda x, active: setattr(
                 self.network_service.wifi, "enabled", active
@@ -204,8 +205,8 @@ class NetworkTab(widgets.Box):
         )
         box.append(
             SettingsRow(
-                title="Available Networks",
-                description="Select a network to connect.",
+                title=tr('text.available_networks'),
+                description=tr('text.select_a_network_to_connect'),
                 vertical=True,
                 child=[self.wifi_list_box],
             )
@@ -217,8 +218,8 @@ class NetworkTab(widgets.Box):
         )
         box.append(
             SettingsRow(
-                title="Ethernet Status",
-                description="Status of your Ethernet connection.",
+                title=tr('text.ethernet_status'),
+                description=tr('text.status_of_your_ethernet_connection'),
                 vertical=True,
                 child=[self.ethernet_status_label],
             )

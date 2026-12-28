@@ -1,3 +1,4 @@
+from i18n import tr
 from ignis import widgets
 from modules.m3components.button import Button
 from user_settings import user_settings
@@ -19,17 +20,17 @@ class NotificationsCategory(widgets.Box):
             vertical=True,
             spacing=0,
             child=[
-                CategoryLabel("Notifications", "notifications"),
+                CategoryLabel(tr('text.notifications'), "notifications"),
                 SwitchRow(
-                    title="Do Not Disturb",
-                    description="When enabled, will stop popups for new notifications.",
+                    title=tr('text.do_not_disturb'),
+                    description=tr('text.when_enabled_will_stop_popups_for_new_notifications'),
                     active=options.notifications.dnd,
                     on_change=lambda x, active: options.notifications.set_dnd(active),
                 ),
                 widgets.Separator(),
                 SettingsRow(
-                    title="Popup Timeout",
-                    description="How long (in seconds) should a notification popup stay on screen.",
+                    title=tr('text.popup_timeout'),
+                    description=tr('text.how_long_in_seconds_should_a_notification_popup_stay_on_screen'),
                     child=[
                         widgets.SpinButton(
                             min=1,
@@ -45,8 +46,8 @@ class NotificationsCategory(widgets.Box):
                 ),
                 widgets.Separator(),
                 SettingsRow(
-                    title="Max Popups",
-                    description="How many popup notifications can be shown at once.",
+                    title=tr('text.max_popups'),
+                    description=tr('text.how_many_popup_notifications_can_be_shown_at_once'),
                     child=[
                         widgets.SpinButton(
                             min=1,
@@ -60,16 +61,16 @@ class NotificationsCategory(widgets.Box):
                 ),
                 widgets.Separator(),
                 SettingsRow(
-                    title="Popup Location",
-                    description="Pick a location for your notification popups.",
+                    title=tr('text.popup_location'),
+                    description=tr('text.pick_a_location_for_your_notification_popups'),
                     child=[
                         make_toggle_buttons(
                             [
                                 ("", ["top", "left"], "north_west"),
-                                ("Top", ["top"], "north"),
+                                (tr('text.top'), ["top"], "north"),
                                 ("", ["top", "right"], "north_east"),
                                 ("", ["bottom", "left"], "south_west"),
-                                ("Bottom", ["bottom"], "south"),
+                                (tr('text.bottom'), ["bottom"], "south"),
                                 ("", ["bottom", "right"], "south_east"),
                             ],
                             lambda: user_settings.interface.notifications.anchor,
@@ -80,8 +81,8 @@ class NotificationsCategory(widgets.Box):
                 ),
                 widgets.Separator(),
                 SwitchRow(
-                    title="Compact Pop-up",
-                    description="Show a more compact pop-up for incoming notifications.",
+                    title=tr('text.compact_pop_up'),
+                    description=tr('text.show_a_more_compact_pop_up_for_incoming_notifications'),
                     active=user_settings.interface.notifications.compact_popup,
                     on_change=lambda x,
                     active: user_settings.interface.notifications.set_compact_popup(
@@ -90,15 +91,15 @@ class NotificationsCategory(widgets.Box):
                 ),
                 widgets.Separator(),
                 SettingsRow(
-                    title="Send a Test Notification",
+                    title=tr('text.send_a_test_notification'),
                     child=[
                         Button.button(
                             icon="notifications_unread",
-                            label="Test Notification",
+                            label=tr('text.test_notification'),
                             halign="start",
                             size="xs",
                             on_click=lambda x: send_notification(
-                                "Test Notification", "This is a test notification!"
+                                tr('text.test_notification'), tr('text.this_is_a_test_notification')
                             ),
                         )
                     ],
@@ -116,21 +117,21 @@ class RecordingCategory(widgets.Box):
             vertical=True,
             spacing=0,
             child=[
-                CategoryLabel("Recording", "screen_record"),
+                CategoryLabel(tr('text.recording'), "screen_record"),
                 SettingsRow(
-                    title="Notifications",
-                    description="When should the recorder send a notification.",
+                    title=tr('text.notifications'),
+                    description=tr('text.when_should_the_recorder_send_a_notification'),
                     child=[
                         make_independent_toggle_buttons(
                             [
                                 (
-                                    "Started",
+                                    tr('text.started'),
                                     self.recorder.get_start_notification,
                                     self.recorder.set_start_notification,
                                     "play_arrow",
                                 ),
                                 (
-                                    "Stopped",
+                                    tr('text.stopped'),
                                     self.recorder.get_stop_notification,
                                     self.recorder.set_stop_notification,
                                     "stop",
@@ -141,20 +142,20 @@ class RecordingCategory(widgets.Box):
                 ),
                 widgets.Separator(),
                 SwitchRow(
-                    title="Record Audio",
-                    description="Record the systems audio when recording.",
+                    title=tr('text.record_audio'),
+                    description=tr('text.record_the_systems_audio_when_recording'),
                     active=self.recorder.record_audio,
                     on_change=lambda x, active: self.recorder.set_record_audio(active),
                 ),
                 widgets.Separator(),
                 SettingsRow(
-                    title="Recording Indicator",
-                    description="When to show the recording indicator in the bar.",
+                    title=tr('text.recording_indicator'),
+                    description=tr('text.when_to_show_the_recording_indicator_in_the_bar'),
                     child=[
                         make_toggle_buttons(
                             [
-                                ("Always", "always", "visibility"),
-                                ("When Recording", "recording", "screen_record"),
+                                (tr('text.always'), "always", "visibility"),
+                                (tr('text.when_recording'), "recording", "screen_record"),
                             ],
                             lambda: user_settings.interface.modules.options.recording_indicator,
                             BarStyles.setRecordingIndicator,
@@ -175,20 +176,20 @@ class OSDCategory(widgets.Box):
             vertical=True,
             spacing=0,
             child=[
-                CategoryLabel("OSD", "toast"),
+                CategoryLabel(tr('text.osd'), "toast"),
                 SettingsRow(
-                    title="Popup Location",
-                    description="Pick a location for your OSD popups.",
+                    title=tr('text.popup_location'),
+                    description=tr('text.pick_a_location_for_your_osd_popups'),
                     child=[
                         make_toggle_buttons(
                             [
                                 ("", ["top", "left"], "north_west"),
-                                ("Top", ["top"], "north"),
+                                (tr('text.top'), ["top"], "north"),
                                 ("", ["top", "right"], "north_east"),
                                 ("", ["left"], "west"),
                                 ("", ["right"], "east"),
                                 ("", ["bottom", "left"], "south_west"),
-                                ("Bottom", ["bottom"], "south"),
+                                (tr('text.bottom'), ["bottom"], "south"),
                                 ("", ["bottom", "right"], "south_east"),
                             ],
                             lambda: user_settings.services.osd.anchor,
@@ -199,8 +200,8 @@ class OSDCategory(widgets.Box):
                 ),
                 widgets.Separator(),
                 SwitchRow(
-                    title="Vertical",
-                    description="Use a vertical OSD. Only takes effect when located in corners.",
+                    title=tr('text.vertical'),
+                    description=tr('text.use_a_vertical_osd_only_takes_effect_when_located_in_corners'),
                     active=user_settings.services.osd.vertical,
                     on_change=lambda x, active: user_settings.services.osd.set_vertical(
                         active
