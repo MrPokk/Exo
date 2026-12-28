@@ -25,6 +25,12 @@
 
     .bluetooth-panel-header {
         padding: 0px 4px;
+        .bluetooth-panel-switch {
+            padding: 0px;
+            min-width: 0px;
+            min-height: 0px;
+            background: transparent;
+        }
 
         .bluetooth-panel-icon {
             font-family: "Material Symbols Outlined", "Material Icons Outlined";

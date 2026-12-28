@@ -16,10 +16,17 @@ def _niri_config_dir():
     config_path = os.environ.get("NIRI_CONFIG")
     if config_path:
         return os.path.dirname(os.path.abspath(os.path.expanduser(config_path)))
-    return os.path.expanduser("~/.config/niri")
+    xdg = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
+    return os.path.join(xdg, "niri")
 
 
-MODE_FILE = os.path.join(_niri_config_dir(), "exo-mode.kdl")
+def _mode_file():
+    niri_dir = _niri_config_dir()
+    new_path = os.path.join(niri_dir, "exo", "mode.kdl")
+    legacy_path = os.path.join(niri_dir, "exo-mode.kdl")
+    if os.path.exists(new_path) or not os.path.exists(legacy_path):
+        return new_path
+    return legacy_path
 
 
 def _mode_file_content(mode):
@@ -87,7 +94,7 @@ class WindowModes:
 
     def _read_mode(self):
         try:
-            with open(MODE_FILE) as f:
+            with open(_mode_file()) as f:
                 content = f.read()
         except OSError:
             return MODE_TILING
@@ -98,7 +105,7 @@ class WindowModes:
         return MODE_TILING
 
     def _write_mode(self, mode):
-        path = MODE_FILE
+        path = _mode_file()
         os.makedirs(os.path.dirname(path), exist_ok=True)
         tmp_path = path + ".tmp"
         with open(tmp_path, "w") as f:
@@ -285,6 +292,22 @@ class WindowModes:
 
     def get_minimized_windows(self):
         return list(self._minimized)
+
+    def is_minimized(self, window_id):
+        return any(item.get("id") == window_id for item in self._minimized)
+
+    def restore_app_window(self, app_id):
+        if not app_id:
+            return False
+        target = app_id.lower()
+        for item in self.refresh_minimized():
+            item_id = (item.get("app_id") or "").lower()
+            if not item_id:
+                continue
+            if item_id == target or item_id in target or target in item_id:
+                self.restore_window(item["id"])
+                return True
+        return False
 
     def restore_window(self, window_id):
         workspaces = self._get_workspaces()

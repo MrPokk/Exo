@@ -50,11 +50,10 @@ class PowerMenu(widgets.RevealerWindow):
                     label="Reboot",
                     command="reboot || systemctl reboot",
                 ),
-                PowerMenuButton(icon="lock", label="Lock Screen", command="hyprlock"),
                 PowerMenuButton(
                     icon="logout",
                     label="Log Out",
-                    command="niri msg action quit || hyprctl dispatch exit || loginctl terminate-user ''",
+                    command="niri msg action quit || loginctl terminate-user ''",
                 ),
                 PowerMenuButton(
                     icon="dark_mode", label="Sleep", command="systemctl suspend"

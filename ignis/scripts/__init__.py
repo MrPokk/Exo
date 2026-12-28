@@ -5,6 +5,13 @@ from .send_notification import send_notification
 from .recorder import recorder
 from .auto_dark import auto_dark
 from .window_modes import window_modes
+from .keyboard_layouts import (
+    keyboard_layouts,
+    language_id,
+    language_label,
+    LAYOUTS,
+    SWITCH_OPTIONS,
+)
 
 __all__ = [
     "Wallpaper",
@@ -14,4 +21,9 @@ __all__ = [
     "recorder",
     "auto_dark",
     "window_modes",
+    "keyboard_layouts",
+    "language_id",
+    "language_label",
+    "LAYOUTS",
+    "SWITCH_OPTIONS",
 ]

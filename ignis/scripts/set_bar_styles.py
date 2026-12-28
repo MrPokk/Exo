@@ -123,6 +123,7 @@ class BarStyles:
             bar.window_mode.update_layout()
             bar.minimized_windows.update_layout()
             bar.minimized_windows.update_visibility()
+            bar.keyboard_layout.update_layout()
 
     @staticmethod
     def _update_quick_center():

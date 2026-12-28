@@ -29,6 +29,13 @@
 
     .settings-body {
         padding: 1rem 10px;
+        .layout-chip {
+            padding: 0px 10px 0px 14px;
+            .layout-chip-close {
+                font-size: 14pt;
+            }
+        }
+
         .settings-category {
             margin: 0px;
             border-radius: 24px;

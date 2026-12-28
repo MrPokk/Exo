@@ -16,6 +16,7 @@ from .widgets import (
     Workspaces,
     WindowMode,
     MinimizedWindows,
+    KeyboardLayout,
 )
 from .widgets.recording_indicator import RecordingIndicator
 
@@ -37,6 +38,7 @@ class Bar:
         self.launcher = Launcher()
         self.window_mode = WindowMode()
         self.minimized_windows = MinimizedWindows()
+        self.keyboard_layout = KeyboardLayout()
         set_indicator(self.recording_indicator)
 
         self.left_widgets = None
@@ -56,6 +58,7 @@ class Bar:
         self.launcher_widget = self.launcher.widget()
         self.window_mode_widget = self.window_mode.widget()
         self.minimized_windows_widget = self.minimized_windows.widget()
+        self.keyboard_layout_widget = self.keyboard_layout.widget()
 
     def build(self):
         side = user_settings.interface.bar.side
@@ -243,6 +246,10 @@ class Bar:
             "minimized_windows": {
                 "name": "minimized_windows",
                 "widget": self.minimized_windows_widget,
+            },
+            "keyboard_layout": {
+                "name": "keyboard_layout",
+                "widget": self.keyboard_layout_widget,
             },
         }
 

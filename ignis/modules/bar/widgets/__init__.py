@@ -8,6 +8,7 @@ from .clock import Clock
 from .tasks import Tasks
 from .launcher import Launcher
 from .window_mode import WindowMode, MinimizedWindows
+from .keyboard_layout import KeyboardLayout
 
 __all__ = [
     "WindowInfo",
@@ -21,4 +22,5 @@ __all__ = [
     "Launcher",
     "WindowMode",
     "MinimizedWindows",
+    "KeyboardLayout",
 ]

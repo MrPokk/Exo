@@ -1,6 +1,5 @@
 from ignis import widgets, utils
 from ignis.services.niri import NiriService
-from ignis.services.hyprland import HyprlandService
 from ignis.services.applications import ApplicationsService
 from user_settings import user_settings
 from modules.shared_modules import AppIcon
@@ -8,7 +7,6 @@ from modules.shared_modules import AppIcon
 class WindowInfo:
     def __init__(self):
         self.niri = NiriService.get_default()
-        self.hyprland = HyprlandService.get_default()
         self.applications = ApplicationsService.get_default()
 
         self.icon = AppIcon(pixel_size=16)
@@ -43,8 +41,6 @@ class WindowInfo:
         self.update_layout()
         if self.niri.is_available:
             self.niri.active_window.connect("notify::title", self.update)
-        elif self.hyprland.is_available:
-            self.hyprland.active_window.connect("notify::title", self.update)
 
     def _is_same_app(self, id1: str, id2: str):
         if not id1 or not id2:
@@ -59,9 +55,6 @@ class WindowInfo:
         if self.niri.is_available:
             self.title = self.niri.active_window.title or "Empty Workspace"
             self.app_id = self.niri.active_window.app_id or "Desktop"
-        elif self.hyprland.is_available:
-            self.title = self.hyprland.active_window.title or "Empty Workspace"
-            self.app_id = self.hyprland.active_window.class_name or "Desktop"
 
         self.title_label.set_label(self.title)
         self.appid_label.set_label(self.app_id)

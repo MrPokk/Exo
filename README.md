@@ -2,7 +2,7 @@
 
 ![Exo](https://github.com/user-attachments/assets/ca159dea-aa7c-4d52-bc65-9129a8c1becf)
 
-**A Material 3 inspired desktop shell for Niri and Hyprland**
+**A Material 3 inspired desktop shell for Niri**
 
 *Built with Ignis for the modern Wayland experience*
 
@@ -18,7 +18,7 @@
 
 ## ✨ Overview
 
-Exo is a sleek, modern desktop shell that brings Material 3 design principles to your Wayland compositor. Designed specifically for Niri and Hyprland, Exo provides a beautiful and functional interface built with the powerful Ignis framework.
+Exo is a sleek, modern desktop shell that brings Material 3 design principles to your Wayland compositor. Designed specifically for Niri, Exo provides a beautiful and functional interface built with the powerful Ignis framework.
 
 ### Key Features
 
@@ -26,7 +26,6 @@ Exo is a sleek, modern desktop shell that brings Material 3 design principles to
 - 🌊 **Wayland Native** - Built for the future of Linux desktop environments
 - ⚙️ **Highly Customizable** - Dual bar layouts, moveable and toggleable modules
 - 🎨 **Dynamic Theming** - Automatic color scheme generation with Matugen
-- 🔒 **Lock Screen Theming** - Automatically themes Hyprlock (if installed)
 - 📦 **Modular Design** - Enable or disable components as needed
 - 🎥 **Screen Recording** - Built-in screen recording capabilities
 
@@ -61,11 +60,12 @@ https://github.com/user-attachments/assets/78e35d82-5fe9-4986-b545-80fc59bc4784
 
 ### Essential
 
-- **Compositor**: [Niri](https://github.com/YaLTeR/niri) or [Hyprland](https://github.com/hyprwm/Hyprland)
+- **Compositor**: [Niri](https://github.com/YaLTeR/niri)
 - **Shell Framework**: [Ignis](https://github.com/ignis-sh/ignis) (git/dev version)
 - **GVC**: [Ignis GVC](https://github.com/ignis-sh/ignis-gvc)
 - **Color Generation**: [Matugen](https://github.com/InioX/matugen)
 - **Wallpaper**: [awww](https://codeberg.org/LGFae/awww)
+- **X11 / Qt apps**: `xwayland-satellite`
 - **Icons**: Material Symbols Font
 - **Bluetooth**: `gnome-bluetooth`
 - **GTK Theme**: `adw-gtk3`
@@ -73,7 +73,6 @@ https://github.com/user-attachments/assets/78e35d82-5fe9-4986-b545-80fc59bc4784
 
 ### Optional
 
-- **Lock Screen**: [Hyprlock](https://github.com/hyprwm/hyprlock) - Automatically themed by Exo
 - **Screen Recording**: `gpu-screen-recorder`
 - **Region Selection**: `slurp` (for region recording)
 
@@ -108,7 +107,7 @@ The installer will:
 - Clone Exo and set up configuration files
 - Configure Matugen templates
 - Set up GTK theme
-- Add a basic Niri/Hyprland config set up to run Exo
+- Add a basic Niri config set up to run Exo
 
 ---
 
@@ -131,7 +130,7 @@ python3 exoinstall.py
 Select "Uninstall Exo" from the script's main menu. The uninstaller will:
 - Remove `~/.config/ignis` and `~/.config/matugen` folders
 - Remove the `exoupdate` command from `/usr/local/bin/`
-- Remove Niri/Hyprland config files copied by the installer
+- Remove Niri config files copied by the installer
 - Remove the default wallpaper from `~/Pictures/Wallpapers`
 
 **Note:** The uninstaller will NOT remove installed dependencies or `.bak` backup files.
@@ -210,12 +209,6 @@ spawn-at-startup "ignis" "init"
 spawn-at-startup "awww-daemon"
 ```
 
-**For Hyprland** (`~/.config/hypr/hyprland.conf`):
-```conf
-exec-once = ignis init
-exec-once = awww-daemon
-```
-
 ---
 
 ## ⌨️ Keybindings
@@ -248,30 +241,7 @@ binds {
     Mod+Shift+R { spawn "ignis" "run-command" "recorder-record-screen"; }
     Mod+Shift+S { spawn "ignis" "run-command" "recorder-record-region"; }
     Mod+Shift+W { spawn "ignis" "run-command" "recorder-record-portal"; }
-    
-    // Lock Screen (if Hyprlock is installed)
-    Super+L { spawn "hyprlock"; }
 }
-```
-
-### Example Hyprland Keybindings
-
-```conf
-# App Launcher
-bind = SUPER, SUPER_L, exec, ignis open-window Launcher
-
-# Settings Window
-bind = SUPER, Comma, exec, ignis open-window Settings
-
-# Power Menu
-bind = SUPER, Escape, exec, ignis open-window PowerMenu
-
-# Screen Recording
-bind = SUPER SHIFT, R, exec, ignis run-command recorder-record-screen
-bind = SUPER SHIFT, S, exec, ignis run-command recorder-record-region
-
-# Lock Screen (if Hyprlock is installed)
-bind = SUPER, L, exec, hyprlock
 ```
 
 ---
@@ -283,6 +253,15 @@ bind = SUPER, L, exec, hyprlock
 Exo is configured entirely through its built-in **Settings Window**. All customization options are available through this graphical interface - there are no manual configuration files to edit.
 
 Access the settings window using your configured keybinding or through the system menu.
+
+### Niri Configuration
+
+Exo installs a thin `~/.config/niri/config.kdl` that includes its own split configs and your custom file:
+
+- `~/.config/niri/exo/` - Exo-managed defaults (`general.kdl`, `input.kdl`, `layout.kdl`, `animations.kdl`, `window-rules.kdl`, `binds.kdl`, `mode.kdl`). The keyboard layout and window mode settings write to `input.kdl` and `mode.kdl`.
+- `~/.config/niri/custom/custom.kdl` - your personal settings, created on install and never overwritten by Exo.
+
+Niri allows only one top-level block for most sections (`binds`, `layout`, `input`, etc.), so those live in `exo/*.kdl`. Put repeatable sections such as `window-rule`, `output`, `workspace` and `spawn-at-startup` in `custom/custom.kdl`.
 
 ### Available Customization Options
 
@@ -309,7 +288,6 @@ When you change your wallpaper through the settings window, Exo automatically:
 - Generates a Material You color scheme using Matugen
 - Updates the shell theme to match your wallpaper
 - Updates GTK applications with the new theme
-- **Automatically themes Hyprlock** (if installed) - no configuration needed!
 
 The theming is seamless and requires no manual intervention.
 
@@ -371,9 +349,7 @@ This ensures window corners match the screen/bar corners. These can be adjusted 
 - [Ignis](https://github.com/ignis-sh/ignis) - The powerful framework that makes Exo possible
 - [linkfrg's dotfiles](https://github.com/linkfrg/dotfiles) - Inspiration and guidance
 - [Material 3 Guidelines](https://m3.material.io/) - Design principles and specifications
-- [Illogical Impulse](https://github.com/end-4/dots-hyprland) - Design inspiration
 - [Niri](https://github.com/YaLTeR/niri) - Beautiful scrollable tiling compositor
-- [Hyprland](https://github.com/hyprwm/Hyprland) - Dynamic tiling compositor
 ---
 
 <div align="center">

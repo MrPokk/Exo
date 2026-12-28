@@ -62,8 +62,16 @@ class WindowMode:
             else user_settings.interface.bar2
         )
         self.container.set_vertical(bar.vertical)
-        self.container.set_valign("center")
-        self.container.set_halign("center")
+        if bar.vertical:
+            self.container.set_halign("fill")
+            self.container.set_valign("center")
+            self.container.set_hexpand(True)
+            self.container.set_vexpand(False)
+        else:
+            self.container.set_halign("center")
+            self.container.set_valign("fill")
+            self.container.set_hexpand(False)
+            self.container.set_vexpand(True)
 
     def widget(self):
         return self.container
@@ -152,8 +160,16 @@ class MinimizedWindows:
             else user_settings.interface.bar2
         )
         self.container.set_vertical(bar.vertical)
-        self.container.set_valign("center")
-        self.container.set_halign("center")
+        if bar.vertical:
+            self.container.set_halign("fill")
+            self.container.set_valign("center")
+            self.container.set_hexpand(True)
+            self.container.set_vexpand(False)
+        else:
+            self.container.set_halign("center")
+            self.container.set_valign("fill")
+            self.container.set_hexpand(False)
+            self.container.set_vexpand(True)
         self.button_content.set_vertical(bar.vertical)
 
     def widget(self):

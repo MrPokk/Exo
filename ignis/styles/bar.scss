@@ -209,7 +209,7 @@
 
 // Workspaces
 .workspaces {
-    padding: 2px;
+    padding: 2px 4px;
 
     .workspace {
         padding: 0;
@@ -227,13 +227,13 @@
         }
 
         &.empty {
-            opacity: 0.5;
+            opacity: 0.7;
         }
 
         &.active {
             background: colors.$primary;
             color: colors.$on_primary;
-            padding: 0px 10px;
+            padding: 0px;
             font-weight: 700;
             border-radius: 20px;
             opacity: 1;
@@ -477,7 +477,7 @@
 
 // Window Mode
 .window-mode {
-    padding: 0px 5px;
+    padding: 4px 5px;
 
     .window-mode-button {
         padding: 0px 5px;
@@ -503,7 +503,7 @@
 }
 
 .minimized-windows {
-    padding: 0px 5px;
+    padding: 4px 5px;
 
     .minimized-windows-button {
         padding: 0px 6px;
@@ -525,6 +525,29 @@
         .window-mode-count {
             font-size: 8pt;
             font-weight: 500;
+        }
+    }
+}
+
+.keyboard-layout {
+    padding: 4px 5px;
+
+    .keyboard-layout-button {
+        padding: 0px 8px;
+        min-width: 0px;
+        min-height: 0px;
+        border-radius: 50rem;
+        background: transparent;
+        color: colors.$on_surface;
+
+        &:hover {
+            background: colors.$primary_container;
+            color: colors.$on_primary_container;
+        }
+
+        .keyboard-layout-label {
+            font-size: 9pt;
+            font-weight: 600;
         }
     }
 }
@@ -623,6 +646,8 @@
     }
 
     .workspaces {
+        padding: 4px 2px;
+
         .workspace.active {
             padding: 10px 0px;
         }
@@ -690,11 +715,15 @@
     }
 
     .window-mode {
-        padding: 5px 0px;
+        padding: 4px;
     }
 
     .minimized-windows {
-        padding: 5px 0px;
+        padding: 4px;
+    }
+
+    .keyboard-layout {
+        padding: 4px;
     }
 
     .launcher-button {

@@ -336,6 +336,7 @@ class ExoInstaller:
                 "ttf-material-symbols-variable-git",
                 "matugen-bin",
                 "awww",
+                "xwayland-satellite",
                 "gnome-bluetooth-3.0",
                 "adw-gtk-theme",
                 "dart-sass",
@@ -669,30 +670,18 @@ class ExoInstaller:
 
     def check_desktop(self):
         self.print_header("Checking Desktop Environment")
-        installed_desktops = []
-        if not self.dry_run:
-            for desktop in ["niri", "hyprland"]:
-                if shutil.which(desktop):
-                    installed_desktops.append(desktop)
-
-        if len(installed_desktops) == 0:
-            return self.install_desktop()
-        elif len(installed_desktops) == 1:
-            print(f"Found existing desktop: {installed_desktops[0]}")
-            return installed_desktops[0]
-        else:
-            print("Found both Niri and Hyprland.")
-            return "both"
+        if not self.dry_run and shutil.which("niri"):
+            print("Found existing desktop: niri")
+            return "niri"
+        return self.install_desktop()
 
     def install_desktop(self):
         self.print_header("Desktop Environment Installation")
-        print("Neither Niri nor Hyprland found. Would you like to install one?")
+        print("Neither Niri found. Would you like to install it?")
         print("1: Niri")
-        print("2: Hyprland")
-        print("3: Both")
         print("q: Quit")
 
-        choice = self.get_user_choice("Select an option: ", ["1", "2", "3", "q"])
+        choice = self.get_user_choice("Select an option: ", ["1", "q"])
 
         install_cmd = ["sudo", self.package_manager]
         if self.distro == "fedora":
@@ -706,14 +695,6 @@ class ExoInstaller:
             print("Installing Niri...")
             if self.run_command(install_cmd + ["niri"]):
                 return "niri"
-        elif choice == "2":
-            print("Installing Hyprland...")
-            if self.run_command(install_cmd + ["hyprland"]):
-                return "hyprland"
-        elif choice == "3":
-            print("Installing Niri and Hyprland...")
-            if self.run_command(install_cmd + ["niri", "hyprland"]):
-                return "both"
         elif choice == "q":
             print("Quitting.")
             sys.exit(0)
@@ -723,59 +704,146 @@ class ExoInstaller:
         )
         return None
 
-    def install_desktop_configs(self, desktop_env):
-        if desktop_env in ["niri", "both"]:
-            print("Copying Niri config...")
-            niri_config_dir = os.path.join(self.config_dir, "niri")
-            os.makedirs(niri_config_dir, exist_ok=True)
-            niri_source = os.path.join(self.source_dir, "exodefaults", "config.kdl")
-            niri_dest = os.path.join(niri_config_dir, "config.kdl")
+    def _niri_source_dir(self):
+        return os.path.join(self.source_dir, "exodefaults", "niri")
 
-            if os.path.exists(niri_dest):
-                print(
-                    f"{self.Colors.YELLOW}Niri config already exists.{self.Colors.ENDC}"
-                )
-                choice = self.get_user_choice(
-                    "Backup (b), Overwrite (o), Skip (s)? ", ["b", "o", "s"]
-                )
-                if choice == "b":
-                    print(f"Backing up {niri_dest}...")
-                    shutil.copy2(niri_dest, niri_dest + ".bak")
-                elif choice == "o":
-                    print(f"Overwriting {niri_dest}...")
-                elif choice == "s":
-                    print(f"Skipping {niri_dest}...")
-                    return
+    def _niri_config_uses_split_layout(self, config_path):
+        try:
+            with open(config_path) as f:
+                content = f.read()
+        except OSError:
+            return False
+        return any(
+            line.lstrip().startswith("include") and '"exo/' in line
+            for line in content.splitlines()
+        )
+
+    def _ensure_legacy_niri_mode(self):
+        mode_dest = os.path.join(self.config_dir, "niri", "exo-mode.kdl")
+        if not os.path.exists(mode_dest):
+            mode_source = os.path.join(self._niri_source_dir(), "exo", "mode.kdl")
+            print("Copying default exo-mode.kdl...")
+            shutil.copy2(mode_source, mode_dest)
+
+    def _install_niri_exo_configs(self, update_managed=False):
+        niri_config_dir = os.path.join(self.config_dir, "niri")
+        niri_source_dir = self._niri_source_dir()
+        exo_source_dir = os.path.join(niri_source_dir, "exo")
+        exo_dest_dir = os.path.join(niri_config_dir, "exo")
+        os.makedirs(exo_dest_dir, exist_ok=True)
+
+        legacy_mode = os.path.join(niri_config_dir, "exo-mode.kdl")
+        new_mode = os.path.join(exo_dest_dir, "mode.kdl")
+        if not os.path.exists(new_mode) and os.path.exists(legacy_mode):
+            shutil.copy2(legacy_mode, new_mode)
+
+        runtime_files = {"input.kdl", "mode.kdl"}
+        for filename in sorted(os.listdir(exo_source_dir)):
+            if not filename.endswith(".kdl"):
+                continue
+            source = os.path.join(exo_source_dir, filename)
+            dest = os.path.join(exo_dest_dir, filename)
+            if not os.path.exists(dest):
+                print(f"Copying exo/{filename}...")
+                shutil.copy2(source, dest)
+            elif update_managed and filename not in runtime_files:
+                self.compare_and_copy(source, dest)
+
+        custom_source = os.path.join(niri_source_dir, "custom", "custom.kdl")
+        custom_dir = os.path.join(niri_config_dir, "custom")
+        custom_dest = os.path.join(custom_dir, "custom.kdl")
+        os.makedirs(custom_dir, exist_ok=True)
+        if not os.path.exists(custom_dest):
+            print("Creating custom/custom.kdl for your Niri settings...")
+            shutil.copy2(custom_source, custom_dest)
+
+    def migrate_niri_config(self, niri_config):
+        niri_config_dir = os.path.dirname(niri_config)
+        backup_path = niri_config + ".bak"
+        print(f"Backing up {niri_config} to {backup_path}...")
+        shutil.copy2(niri_config, backup_path)
+        shutil.copy2(
+            os.path.join(self._niri_source_dir(), "config.kdl"), niri_config
+        )
+        self._install_niri_exo_configs(update_managed=False)
+
+    def update_niri_configs(self):
+        niri_config_dir = os.path.join(self.config_dir, "niri")
+        niri_config = os.path.join(niri_config_dir, "config.kdl")
+        if not os.path.exists(niri_config):
+            return
+
+        if not self._niri_config_uses_split_layout(niri_config):
+            print("\nDetected legacy single-file Niri config.")
+            choice = self.get_user_choice(
+                "Migrate to Exo split Niri configs? Old config.kdl will be backed up to config.kdl.bak (y/n): ",
+                ["y", "n"],
+            )
+            if choice == "y":
+                self.migrate_niri_config(niri_config)
+            else:
+                self._ensure_legacy_niri_mode()
+            return
+
+        self._install_niri_exo_configs(update_managed=True)
+
+    def install_desktop_configs(self, desktop_env):
+        print("Copying Niri config...")
+        niri_config_dir = os.path.join(self.config_dir, "niri")
+        os.makedirs(niri_config_dir, exist_ok=True)
+        niri_source = os.path.join(self._niri_source_dir(), "config.kdl")
+        niri_dest = os.path.join(niri_config_dir, "config.kdl")
+
+        write_main = True
+        if os.path.exists(niri_dest):
+            print(
+                f"{self.Colors.YELLOW}Niri config already exists.{self.Colors.ENDC}"
+            )
+            choice = self.get_user_choice(
+                "Backup (b), Overwrite (o), Skip (s)? ", ["b", "o", "s"]
+            )
+            if choice == "b":
+                print(f"Backing up {niri_dest}...")
+                shutil.copy2(niri_dest, niri_dest + ".bak")
+            elif choice == "o":
+                print(f"Overwriting {niri_dest}...")
+            elif choice == "s":
+                print(f"Skipping {niri_dest}...")
+                write_main = False
+        if write_main:
             shutil.copy2(niri_source, niri_dest)
 
-            mode_source = os.path.join(self.source_dir, "exodefaults", "exo-mode.kdl")
-            mode_dest = os.path.join(niri_config_dir, "exo-mode.kdl")
-            if not os.path.exists(mode_dest):
-                shutil.copy2(mode_source, mode_dest)
+        if write_main or self._niri_config_uses_split_layout(niri_dest):
+            self._install_niri_exo_configs(update_managed=False)
+        else:
+            self._ensure_legacy_niri_mode()
 
-        if desktop_env in ["hyprland", "both"]:
-            print("Copying Hyprland config...")
-            hypr_config_dir = os.path.join(self.config_dir, "hypr")
-            os.makedirs(hypr_config_dir, exist_ok=True)
-            hypr_source = os.path.join(self.source_dir, "exodefaults", "hyprland.conf")
-            hypr_dest = os.path.join(hypr_config_dir, "hyprland.conf")
+    def ensure_wayland_environment(self):
+        env_dir = os.path.join(self.config_dir, "environment.d")
+        os.makedirs(env_dir, exist_ok=True)
+        env_file = os.path.join(env_dir, "90-exo-wayland.conf")
+        desired = {
+            "QT_QPA_PLATFORM": "wayland;xcb",
+            "QT_AUTO_SCREEN_SCALE_FACTOR": "1",
+        }
 
-            if os.path.exists(hypr_dest):
-                print(
-                    f"{self.Colors.YELLOW}Hyprland config already exists.{self.Colors.ENDC}"
-                )
-                choice = self.get_user_choice(
-                    "Backup (b), Overwrite (o), Skip (s)? ", ["b", "o", "s"]
-                )
-                if choice == "b":
-                    print(f"Backing up {hypr_dest}...")
-                    shutil.copy2(hypr_dest, hypr_dest + ".bak")
-                elif choice == "o":
-                    print(f"Overwriting {hypr_dest}...")
-                elif choice == "s":
-                    print(f"Skipping {hypr_dest}...")
-                    return
-            shutil.copy2(hypr_source, hypr_dest)
+        lines = []
+        if os.path.exists(env_file):
+            with open(env_file) as f:
+                lines = f.read().splitlines()
+
+        changed = False
+        for key, value in desired.items():
+            if not any(line.strip().startswith(key + "=") for line in lines):
+                lines.append(f"{key}={value}")
+                changed = True
+
+        if changed:
+            with open(env_file, "w") as f:
+                f.write("\n".join(lines) + "\n")
+            print(
+                f"{self.Colors.GREEN}Configured Qt/Wayland environment in {env_file}{self.Colors.ENDC}"
+            )
 
     def final_setup(self):
         self.print_header("Final Setup")
@@ -894,6 +962,7 @@ class ExoInstaller:
                 )
 
         self.install_desktop_configs(desktop_env)
+        self.ensure_wayland_environment()
         self.final_setup()
         print(f"\n{self.Colors.GREEN}Installation complete.{self.Colors.ENDC}")
 
@@ -965,14 +1034,8 @@ class ExoInstaller:
             print("Copying default preview-colors.scss...")
             shutil.copyfile(preview_colors, preview_colors_dest)
 
-        niri_config = os.path.join(self.config_dir, "niri", "config.kdl")
-        if os.path.exists(niri_config):
-            mode_source = os.path.join(self.source_dir, "exodefaults", "exo-mode.kdl")
-            mode_dest = os.path.join(self.config_dir, "niri", "exo-mode.kdl")
-            if not os.path.exists(mode_dest):
-                print("Copying default exo-mode.kdl...")
-                shutil.copy2(mode_source, mode_dest)
-
+        self.update_niri_configs()
+        self.ensure_wayland_environment()
         print(f"\n{self.Colors.GREEN}Update check complete.{self.Colors.ENDC}")
 
     def compare_and_copy(self, source, dest):
@@ -1123,11 +1186,9 @@ class ExoInstaller:
             "ignis config": os.path.join(self.config_dir, "ignis"),
             "matugen config": os.path.join(self.config_dir, "matugen"),
             "Niri config file": os.path.join(self.config_dir, "niri", "config.kdl"),
+            "Niri Exo sub-configs": os.path.join(self.config_dir, "niri", "exo"),
             "Niri window mode include": os.path.join(
                 self.config_dir, "niri", "exo-mode.kdl"
-            ),
-            "Hyprland config file": os.path.join(
-                self.config_dir, "hypr", "hyprland.conf"
             ),
         }
 
@@ -1229,7 +1290,7 @@ class ExoInstaller:
         print("If you wish to remove them, you can do so with your package manager.")
         print("Dependencies to consider removing:")
         print(
-            "- Niri or Hyprland, python-ignis-git, ignis-gvc, matugen, awww, gnome-bluetooth, adw-gtk-theme, dart-sass"
+            "- Niri, python-ignis-git, ignis-gvc, matugen, awww, gnome-bluetooth, adw-gtk-theme, dart-sass"
         )
 
 

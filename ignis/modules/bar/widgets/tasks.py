@@ -5,6 +5,7 @@ from ignis.window_manager import WindowManager
 from modules.m3components import Button
 from gi.repository import Gtk, GLib
 from ignis.menu_model import IgnisMenuModel, IgnisMenuItem, IgnisMenuSeparator
+from scripts import window_modes
 
 window_manager = WindowManager.get_default()
 
@@ -13,16 +14,9 @@ try:
 except ImportError:
     NiriService = None
 
-try:
-    from ignis.services.hyprland import HyprlandService
-except ImportError:
-    HyprlandService = None
-
 SERVICE = None
 if NiriService and NiriService.get_default().is_available:
     SERVICE = NiriService.get_default()
-elif HyprlandService and HyprlandService.get_default().is_available:
-    SERVICE = HyprlandService.get_default()
 
 
 class Tasks(widgets.Box):
@@ -75,8 +69,6 @@ class Tasks(widgets.Box):
         app_id = None
         if isinstance(SERVICE, NiriService):
             app_id = window.app_id
-        elif isinstance(SERVICE, HyprlandService):
-            app_id = window.class_name
 
         if app_id:
             for app in self.applications_service.apps:
@@ -94,8 +86,6 @@ class Tasks(widgets.Box):
             window_id = None
             if isinstance(SERVICE, NiriService):
                 window_id = window.app_id
-            elif isinstance(SERVICE, HyprlandService):
-                window_id = window.class_name
 
             if self._is_same_app(app.id, window_id):
                 app_windows.append(window)
@@ -109,9 +99,10 @@ class Tasks(widgets.Box):
 
     def _focus_window(self, window):
         if isinstance(SERVICE, NiriService):
-            GLib.idle_add(window.focus)
-        elif isinstance(SERVICE, HyprlandService):
-            SERVICE.send_command(f"dispatch focuswindow address:{window.address}")
+            if window_modes.is_minimized(window.id):
+                GLib.idle_add(window_modes.restore_window, window.id)
+            else:
+                GLib.idle_add(window.focus)
 
     def _show_window_list_popover(self, windows, parent_widget):
         menu_items = []

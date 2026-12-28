@@ -1,7 +1,7 @@
 from warnings import showwarning
-from ignis import widgets
+from ignis import widgets, utils
 from modules.m3components import Button
-from scripts import BarStyles, send_notification
+from scripts import BarStyles, send_notification, keyboard_layouts, LAYOUTS, SWITCH_OPTIONS
 from user_settings import user_settings
 from ..widgets import (
     CategoryLabel,
@@ -13,6 +13,201 @@ from ..widgets import (
 from ignis.app import IgnisApp
 
 app = IgnisApp.get_initialized()
+
+
+class KeyboardCategory(widgets.Box):
+    def __init__(self):
+        super().__init__(
+            css_classes=["settings-category"],
+            vertical=True,
+            spacing=0,
+            child=[CategoryLabel("Keyboard", "keyboard")],
+        )
+
+        self.selected_box = widgets.Box(spacing=5, halign="start")
+        self.add_button = Button.button(
+            icon="add",
+            label="Add Layout",
+            on_click=lambda _: self._toggle_picker(),
+            shape="round",
+            size="s",
+        )
+        self.add_wrapper = widgets.Box(child=[self.add_button])
+        top_row = widgets.Box(spacing=5, halign="start")
+        top_row.append(self.selected_box)
+        top_row.append(self.add_wrapper)
+        self.available_grid = widgets.Grid(
+            column_spacing=5,
+            row_spacing=5,
+            column_homogeneous=True,
+            hexpand=True,
+            halign="fill",
+            visible=False,
+        )
+        self.available_separator = widgets.Separator(visible=False)
+        self.layouts_container = widgets.Box(
+            vertical=True, spacing=8, halign="fill", hexpand=True
+        )
+        self.layouts_container.append(top_row)
+        self.layouts_container.append(self.available_separator)
+        self.layouts_container.append(self.available_grid)
+        self._available_buttons = []
+        self._last_codes = None
+        self._last_options = None
+
+        self.append(
+            SettingsRow(
+                title="Keyboard Layouts",
+                description="Layouts enabled for switching. Click a layout to remove it, or use Add Layout to add another one.",
+                vertical=True,
+                child=[self.layouts_container],
+            )
+        )
+
+        self.append(widgets.Separator())
+
+        self.option_buttons = {}
+        options_grid = widgets.Grid(
+            column_spacing=5,
+            row_spacing=5,
+            column_homogeneous=True,
+            hexpand=True,
+            halign="fill",
+        )
+        for i, (label, option) in enumerate(SWITCH_OPTIONS):
+            btn = Button.button(
+                label=label,
+                on_click=lambda _, o=option: self._toggle_option(o),
+                shape="square",
+                hexpand=True,
+                halign="fill",
+                size="xs",
+            )
+            self.option_buttons[option] = btn
+            options_grid.attach(btn, i % 4, i // 4, 1, 1)
+
+        self.append(
+            SettingsRow(
+                title="Switch Shortcut",
+                description="Choose how to switch keyboard language. You can enable several at once.",
+                vertical=True,
+                child=[options_grid],
+            )
+        )
+
+        self._update_state()
+        self._poll = utils.Poll(500, lambda _: self._update_state())
+        self.connect("destroy", lambda *_: self._poll.cancel())
+
+    def _set_selected(self, btn, selected):
+        if selected:
+            btn.remove_css_class("tonal")
+            btn.add_css_class("filled")
+            btn.add_css_class("active")
+        else:
+            btn.remove_css_class("filled")
+            btn.remove_css_class("active")
+            btn.add_css_class("tonal")
+
+    def _rebuild_layouts(self, codes):
+        for child in list(self.selected_box.child):
+            self.selected_box.remove(child)
+        labels = {code: native for code, display, label, native in LAYOUTS}
+        for code in codes:
+            chip = widgets.Button(
+                css_classes=["m3-button", "filled", "xs", "round", "layout-chip"],
+                on_click=lambda _, c=code: self._remove_layout(c),
+                tooltip_text="Remove layout",
+                child=widgets.Box(
+                    spacing=4,
+                    child=[
+                        widgets.Label(
+                            label=labels.get(code, code.upper()),
+                            css_classes=["m3-button-label"],
+                        ),
+                        widgets.Label(
+                            label="close",
+                            css_classes=["m3-icon", "layout-chip-close"],
+                        ),
+                    ],
+                ),
+            )
+            self.selected_box.append(chip)
+
+    def _rebuild_available(self, codes):
+        for child in self._available_buttons:
+            self.available_grid.remove(child)
+        self._available_buttons = []
+        available = [
+            (code, native)
+            for code, display, label, native in LAYOUTS
+            if code not in codes
+        ]
+        for i, (code, native) in enumerate(available):
+            btn = Button.button(
+                label=native,
+                on_click=lambda _, c=code: self._add_layout(c),
+                shape="square",
+                hexpand=True,
+                halign="fill",
+                size="xs",
+            )
+            self._available_buttons.append(btn)
+            self.available_grid.attach(btn, i % 4, i // 4, 1, 1)
+        if not available:
+            self.available_grid.set_visible(False)
+            self.available_separator.set_visible(False)
+
+    def _toggle_picker(self):
+        if self.available_grid.get_visible():
+            self.available_grid.set_visible(False)
+            self.available_separator.set_visible(False)
+            return
+        self._rebuild_available(keyboard_layouts.configured_codes())
+        if self._available_buttons:
+            self.available_separator.set_visible(True)
+            self.available_grid.set_visible(True)
+
+    def _add_layout(self, code):
+        codes = keyboard_layouts.configured_codes()
+        if code not in codes:
+            codes.append(code)
+            keyboard_layouts.set_configured_codes(codes)
+        self._update_state()
+
+    def _remove_layout(self, code):
+        codes = keyboard_layouts.configured_codes()
+        if code in codes and len(codes) > 1:
+            codes = [c for c in codes if c != code]
+            keyboard_layouts.set_configured_codes(codes)
+        self._update_state()
+
+    def _toggle_option(self, option):
+        options = [
+            o
+            for o in keyboard_layouts.configured_options()
+            if o.startswith("grp:")
+        ]
+        if option in options:
+            options.remove(option)
+        else:
+            options.append(option)
+        keyboard_layouts.set_configured_options(options)
+        self._update_state()
+
+    def _update_state(self):
+        codes = keyboard_layouts.configured_codes()
+        if codes != self._last_codes:
+            self._last_codes = list(codes)
+            self._rebuild_layouts(codes)
+            if self.available_grid.get_visible():
+                self._rebuild_available(codes)
+
+        options = keyboard_layouts.configured_options()
+        if options != self._last_options:
+            self._last_options = list(options)
+            for option, btn in self.option_buttons.items():
+                self._set_selected(btn, option in options)
 
 
 class BarCategory(widgets.Box):
@@ -387,6 +582,11 @@ class BarModulesCategory(widgets.Box):
                 "widget": "minimized_windows",
                 "description": "Shows minimized windows and restores them on click.",
             },
+            "keyboard_layout": {
+                "name": "Language Indicator",
+                "widget": "keyboard_layout",
+                "description": "Shows the current keyboard language. Click to switch.",
+            },
         }
 
         for module in modules.values():
@@ -524,6 +724,7 @@ class InterfaceTab(widgets.Box):
             halign="center",
             width_request=800,
         )
+        self.append(KeyboardCategory())
         self.append(BarCategory())
         self.append(Bar2Category())
         self.append(BarModulesCategory())

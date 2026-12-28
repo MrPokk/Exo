@@ -7,6 +7,7 @@ from user_settings import user_settings
 
 from ignis import utils, widgets
 from modules.m3components import NewButton
+from scripts import window_modes
 
 applications = ApplicationsService.get_default()
 window_manager = WindowManager.get_default()
@@ -138,7 +139,8 @@ class AppItem(widgets.Button):
         self._launcher.refresh_pinned_apps_list()
 
     def launch(self) -> None:
-        self._application.launch(terminal_format="kitty %command%")
+        if not window_modes.restore_app_window(self._application.id):
+            self._application.launch(terminal_format="kitty %command%")
         self.get_parent().get_parent().get_parent().get_parent().get_parent().get_parent().get_parent().get_parent().close_launcher()
 
 
@@ -207,7 +209,8 @@ class PinnedAppItem(widgets.Button):
         self._launcher.refresh_pinned_apps_list()
 
     def launch(self) -> None:
-        self._application.launch(terminal_format="kitty %command%")
+        if not window_modes.restore_app_window(self._application.id):
+            self._application.launch(terminal_format="kitty %command%")
         self.get_parent().get_parent().get_parent().get_parent().get_parent().get_parent().close_launcher()
 
 

@@ -18,7 +18,15 @@ class BluetoothPanel(widgets.RevealerWindow):
             active=self.service.powered,
             valign="center",
             halign="end",
-            on_change=self._on_power_changed,
+        )
+        self.power_switch.set_can_target(False)
+
+        self.power_switch_button = widgets.Button(
+            css_classes=["bluetooth-panel-switch"],
+            valign="center",
+            halign="end",
+            on_click=self._on_power_clicked,
+            child=self.power_switch,
         )
 
         header = widgets.Box(
@@ -36,7 +44,7 @@ class BluetoothPanel(widgets.RevealerWindow):
                     hexpand=True,
                     halign="start",
                 ),
-                self.power_switch,
+                self.power_switch_button,
             ],
         )
 
@@ -143,8 +151,10 @@ class BluetoothPanel(widgets.RevealerWindow):
             self.update_position()
             self.update_ui()
 
-    def _on_power_changed(self, switch, active):
-        self.service.set_powered(active)
+    def _on_power_clicked(self, *args):
+        new_active_state = not self.power_switch.active
+        self.service.set_powered(new_active_state)
+        self.power_switch.set_property("active", new_active_state)
 
     def _on_operation_failed(self, service, message):
         self.update_ui()

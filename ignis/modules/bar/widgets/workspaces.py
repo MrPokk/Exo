@@ -1,6 +1,5 @@
 from ignis import widgets, utils
 from ignis.services.niri import NiriService, NiriWorkspace, NiriWindow
-from ignis.services.hyprland import HyprlandService, HyprlandWindow
 from ignis.services.applications import ApplicationsService
 from user_settings import user_settings
 from modules.shared_modules import AppIcon
@@ -8,8 +7,6 @@ from modules.shared_modules import AppIcon
 SERVICE = None
 if NiriService.get_default().is_available:
     SERVICE = NiriService.get_default()
-elif HyprlandService.get_default().is_available:
-    SERVICE = HyprlandService.get_default()
 
 APPLICATIONS = ApplicationsService.get_default()
 
@@ -32,8 +29,6 @@ def get_active_workspace():
             if workspace.is_active:
                 return workspace
         return None
-    elif isinstance(SERVICE, HyprlandService):
-        return SERVICE.active_workspace
     return None
 
 
@@ -79,7 +74,13 @@ class WorkspaceButton(widgets.Button):
 
         def update_css_classes(*args):
             active_workspace = get_active_workspace()
-            if active_workspace and self.workspace.id == active_workspace.id:
+            workspace_idx = (
+                self.workspace.idx
+                if isinstance(self.workspace, NiriWorkspace)
+                else self.workspace.id
+            )
+            active_idx = active_workspace.idx if active_workspace else None
+            if active_workspace and workspace_idx == active_idx:
                 self.add_css_class("active")
             else:
                 self.remove_css_class("active")
@@ -90,8 +91,6 @@ class WorkspaceButton(widgets.Button):
 
         if SERVICE:
             SERVICE.connect("notify::workspaces", update_css_classes)
-            if isinstance(SERVICE, HyprlandService):
-                SERVICE.connect("notify::active-workspace", update_css_classes)
             update_css_classes()
 
         self.update_layout()
@@ -101,10 +100,10 @@ class WorkspaceButton(widgets.Button):
                 SERVICE.connect("notify::windows", lambda *args: self._update_icons())
 
     def _get_windows_for_workspace(self):
+        if isinstance(self.workspace, DummyWorkspace):
+            return []
         if isinstance(SERVICE, NiriService):
             return [w for w in SERVICE.windows if w.workspace_id == self.workspace.id]
-        elif isinstance(SERVICE, HyprlandService):
-            return SERVICE.get_windows_on_workspace(self.workspace.id)
         return []
 
     def _is_same_app(self, id1: str, id2: str):
@@ -131,8 +130,6 @@ class WorkspaceButton(widgets.Button):
             app_id = None
             if isinstance(window, NiriWindow):
                 app_id = window.app_id
-            elif isinstance(window, HyprlandWindow):
-                app_id = window.class_name
 
             icon_widget = AppIcon(app_id=app_id, name=window.title, pixel_size=16)
             self._icons_box.append(icon_widget)
@@ -223,8 +220,6 @@ class Workspaces(widgets.EventBox):
                 current_workspace_ids = [
                     ws.idx for ws in SERVICE.workspaces if _is_displayed_workspace(ws)
                 ]
-            elif isinstance(SERVICE, HyprlandService):
-                current_workspace_ids = [ws.id for ws in SERVICE.workspaces]
 
             if fixed_enabled != self._last_fixed_enabled:
                 self._last_style = None
@@ -267,19 +262,11 @@ class Workspaces(widgets.EventBox):
                         for ws in SERVICE.workspaces:
                             if _is_displayed_workspace(ws):
                                 all_workspaces_map[ws.idx] = ws
-                    elif isinstance(SERVICE, HyprlandService):
-                        for ws in SERVICE.workspaces:
-                            all_workspaces_map[ws.id] = ws
 
                     if fixed_enabled and fixed_amount > 0:
                         active_workspace = get_active_workspace()
                         if active_workspace:
-                            if isinstance(SERVICE, NiriService):
-                                active_workspace_id = active_workspace.idx
-                            elif isinstance(SERVICE, HyprlandService):
-                                active_workspace_id = active_workspace.id
-                            else:
-                                active_workspace_id = None
+                            active_workspace_id = active_workspace.idx
 
                         if active_workspace_id is not None:
                             if fixed_amount == 1:
@@ -305,9 +292,7 @@ class Workspaces(widgets.EventBox):
                     else:
                         workspaces_to_display = sorted(
                             list(all_workspaces_map.values()),
-                            key=lambda ws: ws.idx
-                            if isinstance(SERVICE, NiriService)
-                            else ws.id,
+                            key=lambda ws: ws.idx,
                         )
 
                 for workspace in workspaces_to_display:
@@ -365,14 +350,6 @@ class Workspaces(widgets.EventBox):
                 active_workspace_id = active_workspace_niri.idx
             else:
                 print("No active Niri workspace found.")
-                return
-
-        elif isinstance(SERVICE, HyprlandService):
-            active_workspace_hyprland = SERVICE.active_workspace
-            if active_workspace_hyprland:
-                active_workspace_id = active_workspace_hyprland.id
-            else:
-                print("No active Hyprland workspace found.")
                 return
 
         if active_workspace_id is not None:

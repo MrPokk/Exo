@@ -149,7 +149,11 @@ class SystemInfoTray:
             on_click=self._toggle_quick_center,
             halign="center",
             valign="center",
+            visible=False,
             child=[self.battery_widget.widget()],
+        )
+        self.battery_widget.container.connect(
+            "notify::visible", self._sync_battery_visibility
         )
 
         self.main_container.append(self.tray_widget.widget())
@@ -189,6 +193,9 @@ class SystemInfoTray:
         else:
             window_manager.close_window("QuickCenter")
             window_manager.open_window("BluetoothPanel")
+
+    def _sync_battery_visibility(self, *args):
+        self.battery_container.set_visible(self.battery_widget.container.get_visible())
 
     def _toggle_audio_mute(self, widget=None):
         self.audio_service.speaker.is_muted = not self.audio_service.speaker.is_muted

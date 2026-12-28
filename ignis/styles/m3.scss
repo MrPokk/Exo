@@ -495,17 +495,42 @@ switch {
 spinbutton {
     background-color: transparent;
     border-radius: 20px;
-    text {
+    padding: 0px;
+    border-spacing: 2px;
+    min-height: 0px;
+
+    > text {
+        min-width: 28px;
+        min-height: 32px;
+        margin: 0px;
+        padding: 6px;
+        border: none;
         border-radius: 20px 8px 8px 20px;
         background-color: colors.$surface_container_highest;
+        box-shadow: none;
     }
-    button {
+    > button {
+        min-width: 30px;
+        min-height: 32px;
+        margin: 0px;
+        padding: 0px;
         border: none;
-        background-color: colors.$surface_container_highest;
-        margin-left: 2px;
         border-radius: 8px;
+        background-color: colors.$surface_container_highest;
+        color: colors.$on_surface;
+        box-shadow: none;
+        &:hover {
+            background-color: colors.$surface_container_high;
+        }
+        &:active {
+            background-color: colors.$surface_container;
+        }
         &:last-child {
             border-radius: 8px 20px 20px 8px;
+        }
+        image {
+            min-width: 16px;
+            min-height: 16px;
         }
     }
     outline-color: colors.$tertiary;
