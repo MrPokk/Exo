@@ -15,7 +15,7 @@ gi.require_version("Gtk4LayerShell", "1.0")
 from gi.repository import Gtk, Gtk4LayerShell, GLib, Gdk
 
 THRESHOLD = 50
-STABLE_POLLS = 2
+STABLE_POLLS = 1
 POLL_MS = 200
 BAR_HEIGHT = 40  # bottom bar
 
@@ -108,7 +108,7 @@ class SnapApp(Gtk.Application):
 
                 st = _state.get(wid, {})
                 last_pos = st.get("pos")
-                moved = last_pos is None or abs(last_pos[0] - x) > 2 or abs(last_pos[1] - y) > 2
+                moved = last_pos is None or abs(last_pos[0] - x) > 50 or abs(last_pos[1] - y) > 50
                 stable = 0 if moved else (st.get("stable", 0) + 1)
                 snapped = st.get("snapped", False)
 
