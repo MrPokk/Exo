@@ -459,15 +459,17 @@ switch {
         border-radius: 8px;
         .m3-button-icon {
             border-radius: 20rem;
-            padding: 2px 16px;
+            padding: 4px 16px;
             margin: 0px;
-            margin-bottom: -5px;
+            margin-bottom: -4px;
             color: colors.$on_surface_variant;
             font-size: 16pt;
+            line-height: 1;
         }
         .m3-button-label {
             color: colors.$on_surface_variant;
             font-size: 8pt;
+            line-height: 1;
         }
         &:hover,
         &:focus-visible {

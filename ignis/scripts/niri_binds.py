@@ -5,118 +5,118 @@ import subprocess
 
 from ignis.command_manager import CommandManager
 
-# Default Niri bindings exposed in the "Бинды" settings tab.
+# Default Niri bindings exposed in the Keybinds settings tab.
 # Keys are the exact action bodies used in binds.kdl.
 ACTION_GROUPS = [
     (
-        "Навигация",
+        "Navigation",
         "explore",
         [
-            ("focus-column-left", "Фокус на колонку влево"),
-            ("focus-column-right", "Фокус на колонку вправо"),
-            ("focus-window-up", "Фокус на окно выше"),
-            ("focus-window-down", "Фокус на окно ниже"),
-            ("focus-column-first", "Фокус на первую колонку"),
-            ("focus-column-last", "Фокус на последнюю колонку"),
-            ("focus-workspace-up", "Рабочий стол выше"),
-            ("focus-workspace-down", "Рабочий стол ниже"),
-            ("focus-workspace-previous", "Предыдущий рабочий стол"),
-            ("focus-monitor-left", "Монитор слева"),
-            ("focus-monitor-right", "Монитор справа"),
-            ("focus-monitor-up", "Монитор сверху"),
-            ("focus-monitor-down", "Монитор снизу"),
+            ("focus-column-left", "Focus column left"),
+            ("focus-column-right", "Focus column right"),
+            ("focus-window-up", "Focus window up"),
+            ("focus-window-down", "Focus window down"),
+            ("focus-column-first", "Focus first column"),
+            ("focus-column-last", "Focus last column"),
+            ("focus-workspace-up", "Focus workspace up"),
+            ("focus-workspace-down", "Focus workspace down"),
+            ("focus-workspace-previous", "Focus previous workspace"),
+            ("focus-monitor-left", "Focus monitor left"),
+            ("focus-monitor-right", "Focus monitor right"),
+            ("focus-monitor-up", "Focus monitor up"),
+            ("focus-monitor-down", "Focus monitor down"),
         ],
     ),
     (
-        "Рабочие столы",
+        "Workspaces",
         "view_week",
         [
-            ("focus-workspace 1", "Рабочий стол 1"),
-            ("focus-workspace 2", "Рабочий стол 2"),
-            ("focus-workspace 3", "Рабочий стол 3"),
-            ("focus-workspace 4", "Рабочий стол 4"),
-            ("focus-workspace 5", "Рабочий стол 5"),
-            ("focus-workspace 6", "Рабочий стол 6"),
-            ("focus-workspace 7", "Рабочий стол 7"),
-            ("focus-workspace 8", "Рабочий стол 8"),
-            ("focus-workspace 9", "Рабочий стол 9"),
-            ("move-workspace-up", "Переместить рабочий стол выше"),
-            ("move-workspace-down", "Переместить рабочий стол ниже"),
+            ("focus-workspace 1", "Workspace 1"),
+            ("focus-workspace 2", "Workspace 2"),
+            ("focus-workspace 3", "Workspace 3"),
+            ("focus-workspace 4", "Workspace 4"),
+            ("focus-workspace 5", "Workspace 5"),
+            ("focus-workspace 6", "Workspace 6"),
+            ("focus-workspace 7", "Workspace 7"),
+            ("focus-workspace 8", "Workspace 8"),
+            ("focus-workspace 9", "Workspace 9"),
+            ("move-workspace-up", "Move workspace up"),
+            ("move-workspace-down", "Move workspace down"),
         ],
     ),
     (
-        "Перемещение",
+        "Movement",
         "open_with",
         [
-            ("move-column-left", "Колонку влево"),
-            ("move-column-right", "Колонку вправо"),
-            ("move-window-up", "Окно выше"),
-            ("move-window-down", "Окно ниже"),
-            ("move-column-to-first", "Колонку в начало"),
-            ("move-column-to-last", "Колонку в конец"),
-            ("move-column-to-workspace-up", "Колонку на стол выше"),
-            ("move-column-to-workspace-down", "Колонку на стол ниже"),
-            ("move-column-to-monitor-left", "Колонку на монитор слева"),
-            ("move-column-to-monitor-right", "Колонку на монитор справа"),
-            ("move-column-to-monitor-up", "Колонку на монитор сверху"),
-            ("move-column-to-monitor-down", "Колонку на монитор снизу"),
-            ("consume-or-expel-window-left", "Втянуть/вытолкнуть окно влево"),
-            ("consume-or-expel-window-right", "Втянуть/вытолкнуть окно вправо"),
-            ("consume-window-into-column", "Втянуть окно в колонку"),
-            ("expel-window-from-column", "Вытолкнуть окно из колонки"),
+            ("move-column-left", "Move column left"),
+            ("move-column-right", "Move column right"),
+            ("move-window-up", "Move window up"),
+            ("move-window-down", "Move window down"),
+            ("move-column-to-first", "Move column to first"),
+            ("move-column-to-last", "Move column to last"),
+            ("move-column-to-workspace-up", "Move column to workspace up"),
+            ("move-column-to-workspace-down", "Move column to workspace down"),
+            ("move-column-to-monitor-left", "Move column to monitor left"),
+            ("move-column-to-monitor-right", "Move column to monitor right"),
+            ("move-column-to-monitor-up", "Move column to monitor up"),
+            ("move-column-to-monitor-down", "Move column to monitor down"),
+            ("consume-or-expel-window-left", "Consume or expel window left"),
+            ("consume-or-expel-window-right", "Consume or expel window right"),
+            ("consume-window-into-column", "Consume window into column"),
+            ("expel-window-from-column", "Expel window from column"),
         ],
     ),
     (
-        "Размер и окна",
+        "Layout & Windows",
         "open_in_full",
         [
-            ("switch-preset-column-width", "Сменить ширину колонки"),
-            ("switch-preset-window-height", "Сменить высоту окна"),
-            ("reset-window-height", "Сбросить высоту окна"),
-            ("maximize-column", "Развернуть колонку"),
-            ("fullscreen-window", "Полный экран"),
-            ("center-column", "Центрировать колонку"),
-            ("toggle-column-tabbed-display", "Вкладки в колонке"),
-            ('set-column-width "-10%"', "Уменьшить ширину колонки"),
-            ('set-column-width "+10%"', "Увеличить ширину колонки"),
-            ('set-window-height "-10%"', "Уменьшить высоту окна"),
-            ('set-window-height "+10%"', "Увеличить высоту окна"),
-            ("toggle-window-floating", "Плавающее окно"),
-            ("switch-focus-between-floating-and-tiling", "Фокус между плавающими и плиткой"),
-            ("close-window", "Закрыть окно"),
+            ("switch-preset-column-width", "Cycle preset column width"),
+            ("switch-preset-window-height", "Cycle preset window height"),
+            ("reset-window-height", "Reset window height"),
+            ("maximize-column", "Maximize column"),
+            ("fullscreen-window", "Fullscreen window"),
+            ("center-column", "Center column"),
+            ("toggle-column-tabbed-display", "Toggle column tabbed display"),
+            ('set-column-width "-10%"', "Decrease column width"),
+            ('set-column-width "+10%"', "Increase column width"),
+            ('set-window-height "-10%"', "Decrease window height"),
+            ('set-window-height "+10%"', "Increase window height"),
+            ("toggle-window-floating", "Toggle window floating"),
+            ("switch-focus-between-floating-and-tiling", "Switch floating/tiling focus"),
+            ("close-window", "Close window"),
             (
                 'spawn "ignis" "run-command" "minimize-window"',
-                "Свернуть окно",
+                "Minimize window",
             ),
             (
                 'spawn "ignis" "run-command" "toggle-window-mode"',
-                "Режим окна: плитка/рабочий стол",
+                "Toggle tiling/desktop window mode",
             ),
         ],
     ),
     (
-        "Приложения",
+        "Applications",
         "apps",
         [
-            ('spawn "ignis" "toggle-window" "Launcher"', "Меню приложений"),
-            ('spawn "kitty"', "Терминал"),
-            ('spawn "nautilus"', "Файлы"),
-            ('spawn "ignis" "toggle-window" "QuickCenter"', "Центр быстрых настроек"),
-            ('spawn "ignis" "toggle-window" "Settings"', "Настройки Exo"),
-            ('spawn "ignis" "toggle-window" "PowerMenu"', "Меню питания"),
-            ("toggle-overview", "Обзор"),
-            ('switch-layout "next"', "Сменить раскладку"),
-            ("show-hotkey-overlay", "Список горячих клавиш"),
-            ('screenshot show-pointer=false', "Скриншот"),
-            ('screenshot-screen show-pointer=false', "Скриншот экрана"),
-            ("screenshot-window", "Скриншот окна"),
+            ('spawn "ignis" "toggle-window" "Launcher"', "Application launcher"),
+            ('spawn "kitty"', "Terminal"),
+            ('spawn "nautilus"', "Files"),
+            ('spawn "ignis" "toggle-window" "QuickCenter"', "Quick settings"),
+            ('spawn "ignis" "toggle-window" "Settings"', "Exo Settings"),
+            ('spawn "ignis" "toggle-window" "PowerMenu"', "Power menu"),
+            ("toggle-overview", "Overview"),
+            ('switch-layout "next"', "Switch keyboard layout"),
+            ("show-hotkey-overlay", "Show hotkey overlay"),
+            ('screenshot show-pointer=false', "Screenshot"),
+            ('screenshot-screen show-pointer=false', "Screenshot screen"),
+            ("screenshot-window", "Screenshot window"),
             (
                 'spawn "ignis" "run-command" "recorder-record-screen"',
-                "Запись экрана",
+                "Record screen",
             ),
             (
                 'spawn "ignis" "run-command" "recorder-record-portal"',
-                "Запись экрана (портал)",
+                "Record screen (portal)",
             ),
         ],
     ),
@@ -215,7 +215,7 @@ CTRL_COMBOS.update(
 
 PRESETS = {
     "standard": {
-        "label": "Стандартные",
+        "label": "Standard",
         "combos": STANDARD_COMBOS,
         "widths": [0.33333, 0.5, 0.66667],
     },
@@ -475,7 +475,7 @@ def _validate():
     if result.returncode == 0:
         return True, ""
     message = (result.stderr or result.stdout or "").strip()
-    return False, message or "niri validate завершился с ошибкой"
+    return False, message or "niri validate failed"
 
 
 def _reload_niri():
@@ -536,14 +536,14 @@ def get_conflicts():
 def set_action_combo(action, combo):
     combo = combo.strip()
     if not combo:
-        return False, "Пустая комбинация"
+        return False, "Empty shortcut"
 
     path = _find_binds_file()
     try:
         with open(path) as f:
             content = f.read()
     except OSError as error:
-        return False, f"Не удалось прочитать файл биндов: {error}"
+        return False, f"Unable to read binds file: {error}"
 
     lines = content.splitlines(keepends=True)
     entries = _parse_entries_lines(lines)
@@ -556,7 +556,7 @@ def set_action_combo(action, combo):
             label = ACTION_LABELS.get(entry["action"], entry["action"])
             return (
                 False,
-                f"Конфликт: {combo} уже назначено действию «{label}» ({entry['action']})",
+                f"Conflict: {combo} is already assigned to \"{label}\" ({entry['action']})",
             )
 
     new_content = _replace_action_updates(content, {action: combo})
@@ -566,7 +566,7 @@ def set_action_combo(action, combo):
         conflicts_text = "; ".join(
             f"{c[0]}: {', '.join(c[1])}" for c in conflicts
         )
-        return False, f"Конфликт комбинаций: {conflicts_text}"
+        return False, f"Shortcut conflicts: {conflicts_text}"
 
     ok, message = _apply_changes({path: new_content})
     if not ok:
@@ -640,14 +640,14 @@ def detect_preset():
 def apply_preset(name):
     preset = PRESETS.get(name)
     if preset is None:
-        return False, f"Неизвестный пресет: {name}"
+        return False, f"Unknown preset: {name}"
 
     binds_path = _find_binds_file()
     try:
         with open(binds_path) as f:
             binds_content = f.read()
     except OSError as error:
-        return False, f"Не удалось прочитать файл биндов: {error}"
+        return False, f"Unable to read binds file: {error}"
 
     new_binds = _replace_action_updates(binds_content, preset["combos"])
     new_entries = _parse_entries_lines(new_binds.splitlines(keepends=True))
@@ -656,7 +656,7 @@ def apply_preset(name):
         conflicts_text = "; ".join(
             f"{c[0]}: {', '.join(c[1])}" for c in conflicts
         )
-        return False, f"Конфликт комбинаций: {conflicts_text}"
+        return False, f"Shortcut conflicts: {conflicts_text}"
 
     changes = {binds_path: new_binds}
     layout_path = _find_layout_file()

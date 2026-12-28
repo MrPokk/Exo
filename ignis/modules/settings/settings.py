@@ -24,11 +24,19 @@ class Settings(widgets.RegularWindow):
             on_click=lambda x: IgnisApp.get_initialized().reload(),
             css_classes=["reload-button"],
             tooltip_text="Reload Exo",
+            hexpand=True,
+            halign="fill",
+            margin_start=10,
+            margin_end=10,
+            margin_bottom=10,
         )
 
         self.content_scroll = widgets.Scroll(
             hexpand=True,
+            vexpand=True,
             halign="fill",
+            hscrollbar_policy="never",
+            vscrollbar_policy="automatic",
             child=QuickTab(),
         )
 
@@ -36,7 +44,7 @@ class Settings(widgets.RegularWindow):
             "quick": ("bolt", "Quick"),
             "appearance": ("palette", "Appearance"),
             "interface": ("tune", "Interface"),
-            "binds": ("keyboard", "Бинды"),
+            "binds": ("keyboard", "Keybinds"),
             "services": ("api", "Services"),
             "network": ("network_wifi", "Network"),
             "bluetooth": ("bluetooth", "Bluetooth"),
@@ -48,10 +56,27 @@ class Settings(widgets.RegularWindow):
         )
 
         rail = NavigationRail(self.tabs, on_select=self.switch_tab, default="quick")
-        rail.vexpand = True
+        rail.vexpand = False
+        rail.valign = "start"
+        rail.hexpand = False
+        rail.set_spacing(2)
+        for tab_button in rail.buttons.values():
+            if tab_button.get_child() is not None:
+                tab_button.get_child().set_spacing(2)
 
-        rail.append(widgets.Box(vexpand=True))
-        rail.append(self.reload_button)
+        rail_scroll = widgets.Scroll(
+            hexpand=False,
+            vexpand=True,
+            hscrollbar_policy="never",
+            vscrollbar_policy="automatic",
+            child=rail,
+        )
+        sidebar = widgets.Box(
+            vertical=True,
+            vexpand=True,
+            css_classes=["settings-sidebar"],
+            child=[rail_scroll, self.reload_button],
+        )
 
         super().__init__(
             css_classes=["settings-window"],
@@ -85,7 +110,7 @@ class Settings(widgets.RegularWindow):
                     widgets.Box(
                         vexpand=True,
                         child=[
-                            rail,
+                            sidebar,
                             self.content_scroll,
                         ],
                     ),

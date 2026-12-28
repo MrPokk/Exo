@@ -196,24 +196,52 @@
     }
 }
 
-.bind-combo {
-    background-color: colors.$surface_container_highest;
-    border-radius: 12px;
-    padding: 6px 12px;
-    min-width: 150px;
+.settings-window .settings-sidebar {
+    .navigation-rail {
+        padding: 2px 10px;
 
-    .bind-combo-label {
-        font-weight: 500;
-        color: colors.$on_surface;
+        .rail-button {
+            padding: 0px;
+        }
+    }
+
+    .reload-button {
+        min-height: 44px;
+    }
+
+    scrolledwindow viewport {
+        border-radius: 0px;
+        background-color: transparent;
     }
 }
 
 .bind-row {
+    &.settings-row,
+    &.row-button {
+        min-width: 0;
+    }
+
+    .bind-row-content,
+    .bind-row-text {
+        min-width: 0;
+    }
+
     &.recording .bind-combo {
         background-color: colors.$primary;
         .bind-combo-label {
             color: colors.$on_primary;
         }
+    }
+}
+
+.bind-combo {
+    background-color: colors.$surface_container_highest;
+    border-radius: 12px;
+    padding: 6px 12px;
+
+    .bind-combo-label {
+        font-weight: 500;
+        color: colors.$on_surface;
     }
 }
 

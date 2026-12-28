@@ -4,7 +4,7 @@ from gi.repository import Gdk, Gtk
 from ignis import widgets
 
 from modules.m3components import Button
-from modules.settings.widgets import CategoryLabel, SettingsRow
+from modules.settings.widgets import CategoryLabel
 from scripts import niri_binds
 
 MODIFIER_KEYS = {
@@ -75,15 +75,28 @@ def normalize_key_name(name):
     return name
 
 
+def ellipsized_label(text, css_classes):
+    return widgets.Label(
+        label=text,
+        css_classes=css_classes,
+        halign="fill",
+        xalign=0,
+        hexpand=True,
+        ellipsize="end",
+        max_width_chars=1,
+        tooltip_text=text,
+    )
+
+
 class BindsTab(widgets.Box):
     def __init__(self):
         super().__init__(
             vertical=True,
             spacing=8,
             css_classes=["settings-body"],
-            hexpand=False,
-            halign="center",
-            width_request=800,
+            hexpand=True,
+            halign="fill",
+            vexpand=True,
         )
         self._rows = {}
         self._combos = {}
@@ -105,16 +118,45 @@ class BindsTab(widgets.Box):
         self.add_controller(controller)
         self._controller = controller
 
+    def _make_info_row(self, title, description, child=None):
+        text_box = widgets.Box(
+            vertical=True,
+            spacing=2,
+            hexpand=True,
+            halign="fill",
+            valign="center",
+            css_classes=["bind-row-text"],
+            child=[
+                ellipsized_label(title, ["settings-row-title"]),
+                ellipsized_label(description, ["settings-row-description"]),
+            ],
+        )
+        children = [text_box]
+        if child:
+            children.extend(child if isinstance(child, list) else [child])
+        return widgets.Box(
+            css_classes=["settings-row", "bind-row", "bind-info-row"],
+            spacing=10,
+            hexpand=True,
+            halign="fill",
+            valign="center",
+            child=children,
+        )
+
     def _build_header(self):
         category = widgets.Box(
-            css_classes=["settings-category"], vertical=True, spacing=0
+            css_classes=["settings-category"],
+            vertical=True,
+            spacing=0,
+            hexpand=True,
+            halign="fill",
         )
-        category.append(CategoryLabel("Пресеты", "keyboard"))
+        category.append(CategoryLabel("Presets", "keyboard"))
 
         self.preset_buttons = {}
-        buttons_box = widgets.Box(spacing=5, halign="start", hexpand=True)
+        buttons_box = widgets.Box(spacing=5, halign="end", hexpand=False)
         presets = [
-            ("standard", "Стандартные", "restore"),
+            ("standard", "Standard", "restore"),
             ("ctrl", "Ctrl", "keyboard_command_key"),
         ]
         for key, label, icon in presets:
@@ -129,23 +171,19 @@ class BindsTab(widgets.Box):
             buttons_box.append(button)
 
         category.append(
-            SettingsRow(
-                title="Раскладка биндов",
-                description=(
-                    "Стандартные — обычные сочетания Exo. Ctrl — навигация и окна "
-                    "на Ctrl+1…4 с ширинами колонок 1/3, 2/3 и 0.99."
-                ),
+            self._make_info_row(
+                "Keybind layout",
+                "Standard uses Exo's default shortcuts. Ctrl moves navigation and "
+                "window controls to Ctrl+1…4 with column widths 1/3, 2/3, and 0.99.",
                 child=[buttons_box],
             )
         )
         category.append(widgets.Separator())
         category.append(
-            SettingsRow(
-                title="Короткое нажатие Super",
-                description=(
-                    "Требует keyd: leftmeta = overload(meta, M-d). Открывает меню "
-                    "приложений, как Mod+D; сочетания с Super продолжают работать."
-                )
+            self._make_info_row(
+                "Super tap",
+                "Requires keyd: leftmeta = overload(meta, M-d). Opens the same "
+                "application menu as Mod+D; Super key combinations keep working.",
             )
         )
         self.append(category)
@@ -153,17 +191,21 @@ class BindsTab(widgets.Box):
         self.message_label = widgets.Label(
             label="",
             css_classes=["binds-message"],
-            halign="start",
+            halign="fill",
             xalign=0,
             wrap=True,
+            wrap_mode="word_char",
+            hexpand=True,
             visible=False,
         )
         self.warning_label = widgets.Label(
             label="",
             css_classes=["binds-message", "error"],
-            halign="start",
+            halign="fill",
             xalign=0,
             wrap=True,
+            wrap_mode="word_char",
+            hexpand=True,
             visible=False,
         )
         self.append(self.message_label)
@@ -172,7 +214,11 @@ class BindsTab(widgets.Box):
     def _build_actions(self):
         for group_name, icon, items in niri_binds.ACTION_GROUPS:
             category = widgets.Box(
-                css_classes=["settings-category"], vertical=True, spacing=0
+                css_classes=["settings-category"],
+                vertical=True,
+                spacing=0,
+                hexpand=True,
+                halign="fill",
             )
             category.append(CategoryLabel(group_name, icon))
             for index, (action, label) in enumerate(items):
@@ -182,6 +228,18 @@ class BindsTab(widgets.Box):
             self.append(category)
 
     def _make_row(self, action, label):
+        title_label = ellipsized_label(label, ["settings-row-title"])
+        action_label = ellipsized_label(action, ["settings-row-description"])
+        text_box = widgets.Box(
+            vertical=True,
+            spacing=2,
+            hexpand=True,
+            halign="fill",
+            valign="center",
+            css_classes=["bind-row-text"],
+            child=[title_label, action_label],
+        )
+
         combo_label = widgets.Label(
             label="—",
             css_classes=["bind-combo-label"],
@@ -191,16 +249,17 @@ class BindsTab(widgets.Box):
             css_classes=["bind-combo"],
             valign="center",
             halign="end",
+            hexpand=False,
             child=[combo_label],
         )
-        row_content = SettingsRow(
-            title=label,
-            description=action,
-            vertical=False,
-            css_classes=["switch-row", "bind-row-content"],
-            child=[combo_chip],
+        row_content = widgets.Box(
+            css_classes=["bind-row-content"],
+            spacing=10,
+            hexpand=True,
+            halign="fill",
+            valign="center",
+            child=[text_box, combo_chip],
         )
-        row_content.remove_css_class("settings-row")
 
         button = widgets.Button(
             child=row_content,
@@ -237,7 +296,7 @@ class BindsTab(widgets.Box):
             ]
             parts.append(f"{combo}: {', '.join(labels)}")
         self.warning_label.set_label(
-            "Конфликты комбинаций: " + "; ".join(parts)
+            "Shortcut conflicts: " + "; ".join(parts)
         )
         self.warning_label.set_visible(True)
 
@@ -273,12 +332,12 @@ class BindsTab(widgets.Box):
         self._cancel_capture()
         self._capturing_action = action
         row = self._rows[action]
-        row["label"].set_label("Нажмите комбинацию…")
+        row["label"].set_label("Press keys…")
         row["button"].add_css_class("recording")
         row["button"].grab_focus()
         self._show_message(
-            f"Запись комбинации для «{niri_binds.ACTION_LABELS.get(action, action)}». "
-            "Esc — отмена."
+            f"Recording shortcut for \"{niri_binds.ACTION_LABELS.get(action, action)}\". "
+            "Press Esc to cancel."
         )
 
     def _on_key_pressed(self, controller, keyval, keycode, state):
@@ -317,7 +376,7 @@ class BindsTab(widgets.Box):
 
         if not mods and not (key.startswith("XF86") or key == "Print"):
             self._show_message(
-                "Добавьте модификатор: Ctrl, Shift, Alt или Mod (Super).",
+                "Add a modifier: Ctrl, Shift, Alt or Mod (Super).",
                 error=True,
             )
             return True
@@ -332,7 +391,7 @@ class BindsTab(widgets.Box):
         self._capturing_action = None
         self._refresh()
         label = niri_binds.ACTION_LABELS.get(action, action)
-        self._show_message(f"Сохранено: «{label}» → {combo}")
+        self._show_message(f"Saved: \"{label}\" → {combo}")
         return True
 
     def _apply_preset(self, name):
@@ -341,7 +400,7 @@ class BindsTab(widgets.Box):
         if ok:
             self._refresh()
             self._show_message(
-                f"Применён пресет «{niri_binds.PRESETS[name]['label']}»."
+                f"Applied preset \"{niri_binds.PRESETS[name]['label']}\"."
             )
         else:
             self._show_message(message, error=True)
