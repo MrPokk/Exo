@@ -114,21 +114,21 @@ class WindowModes:
         os.replace(tmp_path, path)
         self._niri_action(["load-config-file"])
 
-    def _apply_to_focused_workspace(self, mode):
+    def _apply_to_all_workspaces(self, mode):
         workspaces = self._get_workspaces()
         windows = self._get_windows()
-        if not workspaces or not windows:
+        if not windows:
             return
 
-        focused = next((ws for ws in workspaces if ws.get("is_focused")), None)
-        if not focused or focused.get("name") == MINIMIZED_WORKSPACE:
-            return
+        minimized = {
+            ws.get("id") for ws in (workspaces or []) if ws.get("name") == MINIMIZED_WORKSPACE
+        }
 
         target_floating = mode == MODE_DESKTOP
         action = "move-window-to-floating" if target_floating else "move-window-to-tiling"
 
         for window in windows:
-            if window.get("workspace_id") != focused.get("id"):
+            if window.get("workspace_id") in minimized:
                 continue
             if bool(window.get("is_floating")) == target_floating:
                 continue
@@ -141,7 +141,7 @@ class WindowModes:
         changed = mode != self._mode
         self._mode = mode
         self._write_mode(mode)
-        self._apply_to_focused_workspace(mode)
+        self._apply_to_all_workspaces(mode)
 
         if changed:
             for callback in list(self._mode_listeners):
@@ -325,6 +325,8 @@ class WindowModes:
                 target,
             ]
         )
+        if self._mode == MODE_DESKTOP:
+            self._niri_action(["move-window-to-floating", "--id", str(window_id)])
         self._niri_action(["focus-window", "--id", str(window_id)])
         self.refresh_minimized()
 

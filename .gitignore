@@ -5,3 +5,6 @@ __pycache__/
 !ignis/i18n.py
 !ignis/locales/
 !ignis/locales/*.json
+!exodefaults/
+!exodefaults/niri/
+!exodefaults/niri/**
