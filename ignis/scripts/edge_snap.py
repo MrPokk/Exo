@@ -1,40 +1,57 @@
 #!/usr/bin/env python3
-"""Magnetic window snapping for Exo desktop mode (polled against niri IPC).
+"""Desktop-mode window snapping and titlebars for Exo (polled against niri IPC).
 
-Shows a translucent preview of where a floating window will snap when dragged
-close to a screen edge/corner or the edge of a neighbouring window, and applies
-the real geometry on niri once the window sits in the zone. Disabled entirely
-in scrolling/tiling mode.
+Only active in desktop mode:
+  * dragging a floating window to a left/right edge snaps it to half of the
+    monitor work area, a corner snaps it to a quarter, and the top edge
+    maximizes it;
+  * a translucent preview shows the target zone while the window is dragged;
+  * dragging a snapped window away restores its size from before the snap;
+  * floating windows get a simple titlebar.
+
+Titlebars are drawn by the shell (not by the clients), so they can be shown
+and hidden immediately for already open windows when the mode changes.
+Tiling/scrolling mode is left untouched.
 """
 import json
 import os
 import re
 import subprocess
-import sys
 
+import cairo
 import gi
 
+gi.require_version("Gdk", "4.0")
 gi.require_version("Gtk", "4.0")
 gi.require_version("Gtk4LayerShell", "1.0")
+gi.require_version("Pango", "1.0")
 
-from gi.repository import Gtk, Gtk4LayerShell, GLib, Gdk
+from gi.repository import Gdk, GLib, Gtk, Gtk4LayerShell, Pango
 
 THRESHOLD = 48          # px: distance that triggers a snap
 STABLE_POLLS = 2        # polls a window must sit still in a zone before snapping
 POLL_MS = 100           # poll interval (ms)
-BAR_HEIGHT = 40         # bottom bar height (logical px)
+DRAG_OUT_THRESHOLD = 16  # px a snapped window must move to un-snap
+TITLEBAR_HEIGHT = 28
 
 MODE_TILING = "tiling"
 MODE_DESKTOP = "desktop"
+MINIMIZED_WORKSPACE = "minimized"
 
-LOG = open("/tmp/opencode/edge_snap_debug.log", "a", buffering=1)
+BAR_SIZES = {0: 40, 1: 35, 2: 30, 3: 25}
 
-
-# (titlebars are now handled by niri's prefer-no-csd setting via mode.kdl)
+try:
+    os.makedirs("/tmp/opencode", exist_ok=True)
+    LOG = open("/tmp/opencode/edge_snap_debug.log", "a", buffering=1)
+except OSError:
+    LOG = open(os.devnull, "w", buffering=1)
 
 
 def log(*a):
-    LOG.write(" ".join(str(x) for x in a) + "\n")
+    try:
+        LOG.write(" ".join(str(x) for x in a) + "\n")
+    except Exception:
+        pass
 
 
 def _niri_config_dir():
@@ -66,8 +83,13 @@ def read_mode():
 
 def niri_json(*args):
     try:
-        r = subprocess.run(["niri", "msg", "-j", *args],
-                           capture_output=True, text=True, timeout=2)
+        r = subprocess.run(
+            ["niri", "msg", "-j", *args],
+            capture_output=True,
+            text=True,
+            timeout=2,
+            check=False,
+        )
         return json.loads(r.stdout) if r.returncode == 0 else None
     except Exception:
         return None
@@ -75,225 +97,742 @@ def niri_json(*args):
 
 def niri_action(*args):
     try:
-        subprocess.run(["niri", "msg", "action", *args],
-                       capture_output=True, text=True, timeout=2)
+        subprocess.run(
+            ["niri", "msg", "action", *args],
+            capture_output=True,
+            text=True,
+            timeout=2,
+            check=False,
+        )
     except Exception:
         pass
 
 
-def monitor_for(outputs, x, y):
-    for info in outputs.values():
-        lg = info.get("logical") or {}
-        ox, oy = lg.get("x", 0), lg.get("y", 0)
-        ow, oh = lg.get("width", 0), lg.get("height", 0)
-        if ox <= x < ox + ow and oy <= y < oy + oh:
-            return lg
+def _user_settings_path():
+    xdg = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
+    return os.path.join(xdg, "ignis", "user_settings.json")
+
+
+def panel_insets():
+    """Reserved space around a monitor from the Exo bar panels (logical px)."""
+    insets = {"top": 0, "bottom": 0, "left": 0, "right": 0}
+    data = {}
+    try:
+        with open(_user_settings_path()) as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        data = {}
+    interface = data.get("interface") if isinstance(data, dict) else {}
+    if not isinstance(interface, dict):
+        interface = {}
+
+    def add_bar(bar, default_side):
+        if not isinstance(bar, dict):
+            bar = {}
+        side = bar.get("side") or default_side
+        if side not in insets:
+            side = default_side
+        try:
+            density = int(bar.get("density", 0) or 0)
+        except (TypeError, ValueError):
+            density = 0
+        size = BAR_SIZES.get(density, 40)
+        # Floating bars keep a 5px margin on the anchored side.
+        if bar.get("floating"):
+            size += 5
+        insets[side] += size
+
+    # The main bar is always created by Exo.
+    add_bar(interface.get("bar"), "bottom")
+    bar2 = interface.get("bar2")
+    if isinstance(bar2, dict) and bar2.get("enabled"):
+        add_bar(bar2, "top")
+    return insets
+
+
+def work_area(logical, insets):
+    """Work area in monitor-local coordinates."""
+    ow = int(logical.get("width", 0))
+    oh = int(logical.get("height", 0))
+    left = insets.get("left", 0)
+    top = insets.get("top", 0)
+    right = insets.get("right", 0)
+    bottom = insets.get("bottom", 0)
+    return {
+        "x": left,
+        "y": top,
+        "w": max(ow - left - right, 1),
+        "h": max(oh - top - bottom, 1),
+        "ow": ow,
+        "oh": oh,
+    }
+
+
+def _window_layout(win):
+    lay = win.get("layout") or {}
+    pos = lay.get("tile_pos_in_workspace_view")
+    size = lay.get("tile_size") or lay.get("window_size")
+    if not pos or not size:
+        return None
+    try:
+        return (
+            int(round(float(pos[0]))),
+            int(round(float(pos[1]))),
+            int(round(float(size[0]))),
+            int(round(float(size[1]))),
+        )
+    except (TypeError, ValueError, IndexError):
+        return None
+
+
+def compute_target(rect, work):
+    """Return the snap zone (x, y, w, h) for a window rect, or None."""
+    x, y, w, h = rect
+    wx, wy = work["x"], work["y"]
+    ww, wh = work["w"], work["h"]
+    if ww <= 1 or wh <= 1:
+        return None
+
+    left = x <= wx + THRESHOLD
+    right = x + w >= wx + ww - THRESHOLD
+    top = y <= wy + THRESHOLD
+    bottom = y + h >= wy + wh - THRESHOLD
+
+    if left and right:
+        # A window wider than the screen: use the nearest horizontal edge.
+        left = abs(x - wx) <= abs((x + w) - (wx + ww))
+        right = not left
+    if top and bottom:
+        top = abs(y - wy) <= abs((y + h) - (wy + wh))
+        bottom = not top
+
+    left_w = ww // 2
+    right_w = ww - left_w
+    right_x = wx + left_w
+    top_h = wh // 2
+    bottom_h = wh - top_h
+    bottom_y = wy + top_h
+
+    if top:
+        if left:
+            return (wx, wy, left_w, top_h)
+        if right:
+            return (right_x, wy, right_w, top_h)
+        return (wx, wy, ww, wh)  # maximize
+    if bottom:
+        if left:
+            return (wx, bottom_y, left_w, bottom_h)
+        if right:
+            return (right_x, bottom_y, right_w, bottom_h)
+        return None
+    if left:
+        return (wx, wy, left_w, wh)
+    if right:
+        return (right_x, wy, right_w, wh)
     return None
-
-
-def work_area(output):
-    w = int(output.get("width", 0))
-    h = int(output.get("height", 0))
-    x = int(output.get("x", 0))
-    y = int(output.get("y", 0))
-    return {"x": x, "y": y, "w": w, "h": max(h - BAR_HEIGHT, 1)}
-
-
-class SnapTarget:
-    __slots__ = ("x", "y", "w", "h")
-
-    def __init__(self, x, y, w, h):
-        self.x, self.y, self.w, self.h = x, y, w, h
 
 
 class SnapManager:
     def __init__(self):
-        self._preview_win = None
-        self._fixed = None
-        self._preview_box = None
+        self._preview_windows = {}
         self._state = {}
+        self._css_installed = False
+        self._titlebars = TitlebarManager(self)
+        self._insets_cache = None
+        self._insets_mtime = None
 
-    def _ensure_preview(self):
-        if self._preview_win is not None:
+    # ------------------------------------------------------------------ CSS
+    def _install_css(self):
+        if self._css_installed:
             return
+        display = Gdk.Display.get_default()
+        if display is None:
+            return
+        css = Gtk.CssProvider()
+        css.load_from_data(
+            b"""
+            window.snap-overlay-window { background-color: transparent; }
+            .snap-preview {
+                background-color: rgba(100, 180, 255, 0.35);
+                border: 3px solid rgba(130, 195, 255, 0.95);
+                border-radius: 10px;
+            }
+            window.titlebar-surface { background-color: transparent; }
+            .titlebar-box {
+                background-color: rgba(28, 28, 30, 0.96);
+                border-radius: 6px;
+                padding: 0 6px 0 10px;
+            }
+            .titlebar-title {
+                color: #f1f1f1;
+                font-size: 12px;
+                font-weight: 500;
+            }
+            button.titlebar-close {
+                min-width: 20px;
+                min-height: 20px;
+                margin: 0;
+                padding: 0;
+                border: none;
+                border-radius: 10px;
+                box-shadow: none;
+                background-color: rgba(255, 255, 255, 0.08);
+                color: #f1f1f1;
+            }
+            button.titlebar-close:hover {
+                background-color: rgba(235, 80, 80, 0.65);
+            }
+            """
+        )
+        Gtk.StyleContext.add_provider_for_display(
+            display, css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+        )
+        self._css_installed = True
+
+    # -------------------------------------------------------------- monitors
+    def _outputs_info(self, outputs):
+        self._install_css()
+        gdk_monitors = []
+        display = Gdk.Display.get_default()
+        if display is not None:
+            try:
+                model = display.get_monitors()
+                for i in range(model.get_n_items()):
+                    gdk_monitors.append(model.get_item(i))
+            except Exception:
+                pass
+
+        insets = self._get_insets()
+        info = {}
+        for name, out in (outputs or {}).items():
+            if not isinstance(out, dict):
+                continue
+            lg = out.get("logical") or {}
+            if not lg:
+                continue
+            monitor = None
+            for mon in gdk_monitors:
+                try:
+                    if mon.get_connector() == name:
+                        monitor = mon
+                        break
+                except Exception:
+                    pass
+            if monitor is None:
+                try:
+                    ox, oy = int(lg.get("x", 0)), int(lg.get("y", 0))
+                    ow, oh = int(lg.get("width", 0)), int(lg.get("height", 0))
+                    for mon in gdk_monitors:
+                        g = mon.get_geometry()
+                        if g.x == ox and g.y == oy and g.width == ow and g.height == oh:
+                            monitor = mon
+                            break
+                except Exception:
+                    pass
+            if monitor is None and len(gdk_monitors) == 1:
+                monitor = gdk_monitors[0]
+            info[name] = {
+                "name": name,
+                "logical": lg,
+                "work": work_area(lg, insets),
+                "monitor": monitor,
+            }
+        return info
+
+    def _get_insets(self):
+        path = _user_settings_path()
+        try:
+            mtime = os.stat(path).st_mtime
+        except OSError:
+            mtime = None
+        if mtime != self._insets_mtime:
+            self._insets_mtime = mtime
+            self._insets_cache = panel_insets()
+        return self._insets_cache or panel_insets()
+
+    def _monitor_for(self, outputs_info, x, y):
+        for name, info in outputs_info.items():
+            lg = info["logical"]
+            ox, oy = int(lg.get("x", 0)), int(lg.get("y", 0))
+            ow, oh = int(lg.get("width", 0)), int(lg.get("height", 0))
+            if ox <= x < ox + ow and oy <= y < oy + oh:
+                return name
+        for name, info in outputs_info.items():
+            lg = info["logical"]
+            ow, oh = int(lg.get("width", 0)), int(lg.get("height", 0))
+            if 0 <= x < ow and 0 <= y < oh:
+                return name
+        return next(iter(outputs_info), None)
+
+    # --------------------------------------------------------------- preview
+    def _ensure_preview(self, output_name, output_info):
+        existing = self._preview_windows.get(output_name)
+        if existing is not None:
+            return existing
+        self._install_css()
         win = Gtk.Window()
         Gtk4LayerShell.init_for_window(win)
-        Gtk4LayerShell.set_layer(win, Gtk4LayerShell.Layer.TOP)
-        for e in (Gtk4LayerShell.Edge.TOP, Gtk4LayerShell.Edge.BOTTOM,
-                  Gtk4LayerShell.Edge.LEFT, Gtk4LayerShell.Edge.RIGHT):
+        Gtk4LayerShell.set_layer(win, Gtk4LayerShell.Layer.OVERLAY)
+        Gtk4LayerShell.set_namespace(win, f"exo-snap-preview-{output_name}")
+        for e in (
+            Gtk4LayerShell.Edge.TOP,
+            Gtk4LayerShell.Edge.BOTTOM,
+            Gtk4LayerShell.Edge.LEFT,
+            Gtk4LayerShell.Edge.RIGHT,
+        ):
             Gtk4LayerShell.set_anchor(win, e, True)
         Gtk4LayerShell.set_exclusive_zone(win, 0)
         Gtk4LayerShell.set_keyboard_mode(win, Gtk4LayerShell.KeyboardMode.NONE)
-        Gtk4LayerShell.set_margin(win, Gtk4LayerShell.Edge.TOP, 0)
-        Gtk4LayerShell.set_margin(win, Gtk4LayerShell.Edge.BOTTOM, 0)
-        Gtk4LayerShell.set_margin(win, Gtk4LayerShell.Edge.LEFT, 0)
-        Gtk4LayerShell.set_margin(win, Gtk4LayerShell.Edge.RIGHT, 0)
+        for e in (
+            Gtk4LayerShell.Edge.TOP,
+            Gtk4LayerShell.Edge.BOTTOM,
+            Gtk4LayerShell.Edge.LEFT,
+            Gtk4LayerShell.Edge.RIGHT,
+        ):
+            Gtk4LayerShell.set_margin(win, e, 0)
+        monitor = output_info.get("monitor")
+        if monitor is not None:
+            try:
+                Gtk4LayerShell.set_monitor(win, monitor)
+            except Exception:
+                pass
 
-        css = Gtk.CssProvider()
-        css.load_from_data(
-            b".snap-preview { background-color: rgba(100,180,255,0.45); "
-            b"border: 3px solid rgba(100,180,255,0.95); border-radius: 10px; }"
-        )
-        Gtk.StyleContext.add_provider_for_display(
-            Gdk.Display.get_default(), css,
-            Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
-
-        self._fixed = Gtk.Fixed()
-        self._preview_box = Gtk.Box()
-        self._preview_box.add_css_class("snap-preview")
-        self._preview_box.set_visible(False)
-        self._fixed.put(self._preview_box, 0, 0)
-        win.set_child(self._fixed)
         win.set_decorated(False)
-        win.set_accept_focus(False)
+        win.set_can_focus(False)
         win.set_focus_on_click(False)
-        win.set_above(True)
+        win.add_css_class("snap-overlay-window")
+
+        fixed = Gtk.Fixed()
+        box = Gtk.Box()
+        box.add_css_class("snap-preview")
+        box.set_visible(False)
+        fixed.put(box, 0, 0)
+        win.set_child(fixed)
+
+        def _clickthrough(*_args):
+            try:
+                surface = win.get_surface()
+                if surface is not None:
+                    surface.set_input_region(cairo.Region())
+            except Exception:
+                pass
+
+        win.connect("realize", _clickthrough)
+        win.connect("map", _clickthrough)
         win.present()
-        self._preview_win = win
-        log("preview window created")
+        data = {"win": win, "fixed": fixed, "box": box}
+        self._preview_windows[output_name] = data
+        log("preview window created for", output_name)
+        return data
 
-    def _show_preview(self, x, y, w, h):
-        self._ensure_preview()
-        self._preview_box.set_size_request(max(w, 1), max(h, 1))
-        self._fixed.move(self._preview_box, x, y)
-        self._preview_box.set_visible(True)
-        self._preview_win.present()
+    def _show_preview(self, output_name, output_info, target):
+        for name, data in self._preview_windows.items():
+            if name != output_name:
+                data["box"].set_visible(False)
+        data = self._ensure_preview(output_name, output_info)
+        x, y, w, h = target
+        data["box"].set_size_request(max(int(w), 1), max(int(h), 1))
+        data["fixed"].move(data["box"], int(x), int(y))
+        data["box"].set_visible(True)
 
-    def hide_preview(self):
-        if self._preview_box is not None:
-            self._preview_box.set_visible(False)
+    def hide_preview(self, destroy=False):
+        for data in self._preview_windows.values():
+            data["box"].set_visible(False)
+        if destroy:
+            for data in self._preview_windows.values():
+                try:
+                    data["win"].destroy()
+                except Exception:
+                    pass
+            self._preview_windows.clear()
 
-    def _compute_target(self, win, rect, outputs, floating):
-        x, y, w, h = rect
-        mon = monitor_for(outputs, x + w / 2, y + h / 2)
-        if mon is None:
-            return None
-        wa = work_area(mon)
-        cx, cy, cw, ch = wa["x"], wa["y"], wa["w"], wa["h"]
+    # ---------------------------------------------------------------- windows
+    def _collect(self, windows, outputs_info, workspaces):
+        ws_by_id = {}
+        active_ids = set()
+        if workspaces is not None:
+            for ws in workspaces or []:
+                if not isinstance(ws, dict):
+                    continue
+                ws_id = ws.get("id")
+                ws_by_id[ws_id] = ws
+                if ws.get("name") == MINIMIZED_WORKSPACE:
+                    continue
+                if ws.get("is_active"):
+                    active_ids.add(ws_id)
+        if not active_ids:
+            for ws_id, ws in ws_by_id.items():
+                if ws.get("name") != MINIMIZED_WORKSPACE:
+                    active_ids.add(ws_id)
 
-        candidates = []
-
-        def add(tx, ty, tw, th, dist):
-            tw = min(tw, cw)
-            th = min(th, ch)
-            tx = min(max(tx, cx), cx + cw - tw)
-            ty = min(max(ty, cy), cy + ch - th)
-            if tw > 0 and th > 0:
-                candidates.append((SnapTarget(tx, ty, tw, th), dist))
-
-        # Screen edges / corners.
-        if abs(x - cx) <= THRESHOLD:
-            add(cx, y, w, h, abs(x - cx))
-        if abs(x + w - (cx + cw)) <= THRESHOLD:
-            add(cx + cw - w, y, w, h, abs(x + w - (cx + cw)))
-        if abs(y - cy) <= THRESHOLD:
-            add(x, cy, w, h, abs(y - cy))
-        if abs(y + h - (cy + ch)) <= THRESHOLD:
-            add(x, cy + ch - h, w, h, abs(y + h - (cy + ch)))
-
-        # Neighbouring windows (side-by-side / stacked).
-        for other in floating.values():
-            if int(other["id"]) == int(win["id"]):
+        infos = []
+        for win in windows or []:
+            if not isinstance(win, dict):
                 continue
-            ol = other.get("layout") or {}
-            opos = ol.get("tile_pos_in_workspace_view")
-            osize = ol.get("tile_size") or ol.get("window_size")
-            if not opos or not osize:
+            rect = _window_layout(win)
+            if rect is None:
                 continue
-            ox2, oy2 = int(opos[0]), int(opos[1])
-            ow2, oh2 = int(osize[0]), int(osize[1])
+            ws = ws_by_id.get(win.get("workspace_id"))
+            if ws is not None:
+                if ws.get("name") == MINIMIZED_WORKSPACE:
+                    continue
+                if workspaces is not None and active_ids and win.get("workspace_id") not in active_ids:
+                    continue
+                out_name = ws.get("output")
+            else:
+                out_name = None
+            if out_name not in outputs_info:
+                out_name = self._monitor_for(outputs_info, rect[0], rect[1])
+            if out_name not in outputs_info:
+                continue
+            out = outputs_info[out_name]
+            x, y, w, h = rect
+            lg = out["logical"]
+            ox, oy = int(lg.get("x", 0)), int(lg.get("y", 0))
+            ow, oh = int(lg.get("width", 0)), int(lg.get("height", 0))
+            report_global = False
+            # niri reports positions in workspace view coordinates, which are
+            # monitor-local. Tolerate global coordinates if a compositor
+            # version returns them instead.
+            if (ox or oy) and not (0 <= x < ow and 0 <= y < oh):
+                if ox <= x < ox + ow and oy <= y < oy + oh:
+                    x -= ox
+                    y -= oy
+                    report_global = True
+            infos.append(
+                {
+                    "id": int(win["id"]),
+                    "title": win.get("title") or win.get("app_id") or "Untitled",
+                    "app_id": win.get("app_id"),
+                    "is_floating": bool(win.get("is_floating")),
+                    "rect": (x, y, w, h),
+                    "output": out_name,
+                    "offset": (ox, oy) if report_global else (0, 0),
+                }
+            )
+        return infos
 
-            def vert_overlap():
-                return y < oy2 + oh2 and y + h > oy2
+    # ------------------------------------------------------------------ snap
+    def _apply_snap(self, info, target):
+        wid = info["id"]
+        tx, ty, tw, th = target
+        ox, oy = info.get("offset", (0, 0))
+        # niri set-window-width/height take an absolute size when no sign is
+        # given, while move-floating-window takes absolute coordinates.
+        niri_action("set-window-width", "--id", str(wid), str(int(tw)))
+        niri_action("set-window-height", "--id", str(wid), str(int(th)))
+        niri_action(
+            "move-floating-window",
+            "--id",
+            str(wid),
+            "--x",
+            str(int(tx + ox)),
+            "--y",
+            str(int(ty + oy)),
+        )
+        log(
+            f"SNAP wid={wid} to=({tx},{ty},{tw},{th}) from={info['rect']}"
+        )
 
-            def horiz_overlap():
-                return x < ox2 + ow2 and x + w > ox2
+    def _restore_size(self, wid, size, rect):
+        rw, rh = size
+        if rect[2] != rw:
+            niri_action("set-window-width", "--id", str(wid), str(int(rw)))
+        if rect[3] != rh:
+            niri_action("set-window-height", "--id", str(wid), str(int(rh)))
+        log(f"RESTORE wid={wid} size=({rw},{rh}) at={rect}")
 
-            if abs(x - (ox2 + ow2)) <= THRESHOLD and vert_overlap():
-                add(ox2 + ow2, y, w, h, abs(x - (ox2 + ow2)))
-            if abs(ox2 - (x + w)) <= THRESHOLD and vert_overlap():
-                add(ox2 - w, y, w, h, abs(ox2 - (x + w)))
-            if abs(y - (oy2 + oh2)) <= THRESHOLD and horiz_overlap():
-                add(x, oy2 + oh2, w, h, abs(y - (oy2 + oh2)))
-            if abs(oy2 - (y + h)) <= THRESHOLD and horiz_overlap():
-                add(x, oy2 - h, w, h, abs(oy2 - (y + h)))
-
-        if not candidates:
-            return None
-        candidates.sort(key=lambda c: c[1])
-        return candidates[0][0]
-
-    def poll(self, mode, windows, outputs):
+    def poll(self, mode, windows, outputs, workspaces=None):
         if mode == MODE_TILING:
             self._state.clear()
-            self.hide_preview()
+            self.hide_preview(destroy=True)
+            self._titlebars.refresh(mode, [], {})
             return
 
-        floating = {int(w["id"]): w for w in windows if w.get("is_floating")}
+        outputs_info = self._outputs_info(outputs)
+        infos = self._collect(windows, outputs_info, workspaces)
 
+        floating = [i for i in infos if i["is_floating"]]
+        floating_ids = {i["id"] for i in floating}
         for wid in list(self._state.keys()):
-            if wid not in floating:
+            if wid not in floating_ids:
                 del self._state[wid]
 
-        any_preview = False
-        for wid, win in floating.items():
-            lay = win.get("layout") or {}
-            pos = lay.get("tile_pos_in_workspace_view")
-            size = lay.get("tile_size") or lay.get("window_size")
-            if not pos or not size:
-                continue
-            rect = (int(pos[0]), int(pos[1]), int(size[0]), int(size[1]))
+        preview = None
+
+        for info in floating:
+            wid = info["id"]
+            rect = info["rect"]
+            out_name = info["output"]
+            out = outputs_info[out_name]
 
             st = self._state.get(wid)
-            if st is None:
-                st = {"rect": rect, "snapped": False, "stable": 0}
+            if st is None or st.get("output") != out_name:
+                st = {
+                    "rect": rect,
+                    "stable": 0,
+                    "armed": False,
+                    "snapped": False,
+                    "snap_rect": None,
+                    "restore": None,
+                    "suppress": None,
+                    "settle": 0,
+                    "output": out_name,
+                }
                 self._state[wid] = st
 
-            last = st["rect"]
-            moved = (last[0] != rect[0] or last[1] != rect[1] or
-                     last[2] != rect[2] or last[3] != rect[3])
-            if moved:
-                st["stable"] = 0
-                st["snapped"] = False
-            else:
-                st["stable"] += 1
+            last_rect = st["rect"]
+            moved = rect != last_rect
             st["rect"] = rect
 
-            target = self._compute_target(win, rect, outputs, floating)
+            if st["snapped"]:
+                if st["settle"] > 0:
+                    st["settle"] -= 1
+                    if st["settle"] == 0:
+                        # Remember the geometry niri actually applied (minimum
+                        # size constraints can clamp it).
+                        st["snap_rect"] = rect
+                    continue
+                if rect != st["snap_rect"]:
+                    sx, sy, sw, sh = st["snap_rect"]
+                    pos_delta = abs(rect[0] - sx) + abs(rect[1] - sy)
+                    size_delta = abs(rect[2] - sw) + abs(rect[3] - sh)
+                    if pos_delta > DRAG_OUT_THRESHOLD:
+                        restore = st.get("restore")
+                        if restore:
+                            self._restore_size(wid, restore, rect)
+                        old_snapped = st["snap_rect"]
+                        st["snapped"] = False
+                        st["restore"] = None
+                        st["snap_rect"] = None
+                        st["suppress"] = old_snapped
+                        st["stable"] = 0
+                        st["armed"] = True
+                    elif size_delta > 1:
+                        # The user resized the snapped window manually.
+                        st["snapped"] = False
+                        st["restore"] = None
+                        st["snap_rect"] = None
+                        st["suppress"] = None
+                        st["stable"] = 0
+                    else:
+                        st["snap_rect"] = rect
+                continue
 
-            if target and moved:
-                self._show_preview(target.x, target.y, target.w, target.h)
-                any_preview = True
-                log(f"preview wid={wid} target=({target.x},{target.y},{target.w},{target.h}) from={rect}")
-            elif target and st["stable"] >= STABLE_POLLS and not st["snapped"]:
-                self._apply_snap(win, rect, target)
-                st["snapped"] = True
-                self.hide_preview()
-                log(f"SNAP wid={wid} to=({target.x},{target.y},{target.w},{target.h}) from={rect}")
+            target = compute_target(rect, out["work"])
+            if target is not None and st["suppress"] is not None:
+                if tuple(target) == tuple(st["suppress"]):
+                    target = None
+                else:
+                    st["suppress"] = None
+            if target is None:
+                st["suppress"] = None
+
+            if moved:
+                st["armed"] = True
+                st["stable"] = 0
             else:
-                st["rect"] = rect
+                st["stable"] += 1
 
-        if not any_preview:
+            if target is not None and st["armed"]:
+                if st["stable"] >= STABLE_POLLS:
+                    restore = (rect[2], rect[3])
+                    self._apply_snap(info, target)
+                    st["snapped"] = True
+                    st["snap_rect"] = tuple(target)
+                    st["restore"] = restore
+                    st["settle"] = 1
+                    st["stable"] = 0
+                    st["suppress"] = None
+                else:
+                    preview = (out_name, out, target)
+
+        if preview is not None:
+            self._show_preview(*preview)
+        else:
             self.hide_preview()
 
-    def _apply_snap(self, win, rect, target):
-        x, y, w, h = rect
-        dx = target.x - x
-        dy = target.y - y
-        dw = target.w - w
-        dh = target.h - h
-        wid = win["id"]
-        if dx or dy:
-            niri_action("move-floating-window", "--id", str(wid),
-                        "--x", str(dx), "--y", str(dy))
-        if dw:
-            niri_action("set-window-width", "--id", str(wid), str(dw))
-        if dh:
-            niri_action("set-window-height", "--id", str(wid), str(dh))
+        self._titlebars.refresh(mode, floating, outputs_info)
 
     def disable(self):
         self._state.clear()
-        self.hide_preview()
+        self.hide_preview(destroy=True)
+
+
+class TitlebarSurface:
+    def __init__(self, manager, wid, output_name, monitor):
+        self.manager = manager
+        self.wid = wid
+        self.output_name = output_name
+        self.monitor = monitor
+        self._x = 0
+        self._y = 0
+        self._w = 0
+        self._h = 0
+        self._out_w = 1
+        self._out_h = 1
+        self._offset = (0, 0)
+        self._drag_start = (0, 0)
+
+        win = Gtk.Window()
+        Gtk4LayerShell.init_for_window(win)
+        Gtk4LayerShell.set_layer(win, Gtk4LayerShell.Layer.TOP)
+        Gtk4LayerShell.set_namespace(win, f"exo-titlebar-{wid}")
+        Gtk4LayerShell.set_anchor(win, Gtk4LayerShell.Edge.TOP, True)
+        Gtk4LayerShell.set_anchor(win, Gtk4LayerShell.Edge.LEFT, True)
+        Gtk4LayerShell.set_anchor(win, Gtk4LayerShell.Edge.BOTTOM, False)
+        Gtk4LayerShell.set_anchor(win, Gtk4LayerShell.Edge.RIGHT, False)
+        Gtk4LayerShell.set_exclusive_zone(win, 0)
+        Gtk4LayerShell.set_keyboard_mode(win, Gtk4LayerShell.KeyboardMode.NONE)
+        if monitor is not None:
+            try:
+                Gtk4LayerShell.set_monitor(win, monitor)
+            except Exception:
+                pass
+        win.set_decorated(False)
+        win.set_resizable(False)
+        win.set_can_focus(False)
+        win.set_focus_on_click(False)
+        win.add_css_class("titlebar-surface")
+
+        self._label = Gtk.Label(label="")
+        self._label.add_css_class("titlebar-title")
+        self._label.set_hexpand(True)
+        self._label.set_halign(Gtk.Align.START)
+        self._label.set_valign(Gtk.Align.CENTER)
+        self._label.set_ellipsize(Pango.EllipsizeMode.END)
+
+        self._close = Gtk.Button()
+        self._close.add_css_class("titlebar-close")
+        self._close.set_valign(Gtk.Align.CENTER)
+        self._close.set_halign(Gtk.Align.END)
+        self._close.set_tooltip_text("Close")
+        self._close.set_child(Gtk.Label(label="\u2715"))
+        self._close.connect("clicked", self._on_close)
+
+        box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        box.add_css_class("titlebar-box")
+        box.append(self._label)
+        box.append(self._close)
+        self._box = box
+        win.set_child(box)
+
+        drag = Gtk.GestureDrag()
+        drag.connect("drag-begin", self._on_drag_begin)
+        drag.connect("drag-update", self._on_drag_update)
+        box.add_controller(drag)
+
+        self._win = win
+
+    def _on_drag_begin(self, _gesture, _start_x, _start_y):
+        self._drag_start = (self._x, self._y)
+        niri_action("focus-window", "--id", str(self.wid))
+
+    def _on_drag_update(self, _gesture, dx, dy):
+        nx = int(round(self._drag_start[0] + dx))
+        ny = int(round(self._drag_start[1] + dy))
+        nx = max(0, min(nx, max(self._out_w - 20, 0)))
+        ny = max(0, min(ny, max(self._out_h - TITLEBAR_HEIGHT, 0)))
+        self._position(nx, ny)
+        ox, oy = self._offset
+        niri_action(
+            "move-floating-window",
+            "--id",
+            str(self.wid),
+            "--x",
+            str(int(nx + ox)),
+            "--y",
+            str(int(ny + oy)),
+        )
+
+    def _position(self, x, y):
+        self._x = x
+        self._y = y
+        Gtk4LayerShell.set_margin(self._win, Gtk4LayerShell.Edge.LEFT, int(x))
+        Gtk4LayerShell.set_margin(self._win, Gtk4LayerShell.Edge.TOP, int(y))
+
+    def _on_close(self, _button):
+        self.manager.close_window(self.wid)
+
+    def update(self, rect, title, out_w, out_h, offset):
+        x, y, w, h = rect
+        self._out_w = max(int(out_w), 1)
+        self._out_h = max(int(out_h), 1)
+        self._offset = offset
+        x = max(0, min(int(x), self._out_w - 1))
+        y = max(0, min(int(y), self._out_h - 1))
+        w = max(1, min(int(w), self._out_w - x))
+        h = max(1, min(TITLEBAR_HEIGHT, int(h)))
+        if self._label.get_label() != title:
+            self._label.set_label(title)
+        if (w, h) != (self._w, self._h):
+            self._w, self._h = w, h
+            self._box.set_size_request(w, h)
+            self._win.set_default_size(w, h)
+        self._position(x, y)
+
+    def present(self):
+        self._win.present()
+
+    def destroy(self):
+        try:
+            self._win.destroy()
+        except Exception:
+            pass
+
+
+class TitlebarManager:
+    def __init__(self, snap_manager):
+        self._snap = snap_manager
+        self._bars = {}
+
+    def refresh(self, mode, floating_infos, outputs_info):
+        if mode != MODE_DESKTOP:
+            self.remove_all()
+            return
+        active = set()
+        for info in floating_infos:
+            wid = info["id"]
+            out = outputs_info.get(info["output"])
+            if out is None:
+                continue
+            out_info = out
+            monitor = out_info.get("monitor")
+            tb = self._bars.get(wid)
+            if (
+                tb is None
+                or tb.output_name != info["output"]
+                or tb.monitor is not monitor
+            ):
+                if tb is not None:
+                    tb.destroy()
+                tb = TitlebarSurface(self, wid, info["output"], monitor)
+                self._bars[wid] = tb
+                tb.present()
+            lg = out_info["logical"]
+            rect = info["rect"]
+            tb.update(
+                rect,
+                info.get("title") or "Untitled",
+                int(lg.get("width", 1)),
+                int(lg.get("height", 1)),
+                info.get("offset", (0, 0)),
+            )
+            active.add(wid)
+        for wid in list(self._bars.keys()):
+            if wid not in active:
+                self._bars.pop(wid).destroy()
+
+    def close_window(self, wid):
+        niri_action("close-window", "--id", str(wid))
+        tb = self._bars.pop(wid, None)
+        if tb is not None:
+            tb.destroy()
+
+    def remove_all(self):
+        for tb in list(self._bars.values()):
+            tb.destroy()
+        self._bars.clear()
 
 
 def _poll(snap, state):
@@ -301,14 +840,15 @@ def _poll(snap, state):
         mode = read_mode()
         windows = niri_json("windows") or []
         outputs = niri_json("outputs") or {}
-        if isinstance(outputs, dict) and not outputs:
+        workspaces = niri_json("workspaces") or []
+        if not isinstance(outputs, dict):
             outputs = {}
         if mode != state.get("mode"):
             state["mode"] = mode
             snap.disable()
-        snap.poll(mode, windows, outputs)
+        snap.poll(mode, windows, outputs, workspaces)
     except Exception as e:
-        log("poll error:", e)
+        log("poll error:", repr(e))
     return True
 
 

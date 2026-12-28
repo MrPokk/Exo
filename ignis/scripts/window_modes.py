@@ -32,13 +32,13 @@ def _mode_file():
 
 def _mode_file_content(mode):
     floating = "true" if mode == MODE_DESKTOP else "false"
-    # In tiling (scrolling) mode disable client-side decorations so no
-    # custom titlebars remain; in desktop mode allow them.
-    no_csd = "" if mode == MODE_DESKTOP else "prefer-no-csd\n"
+    # Client-side decorations are always disabled: the shell draws
+    # titlebars for floating windows in desktop mode and hides them in
+    # tiling mode, including for already open windows.
     return (
         "// Managed by Exo. Toggled by the Window Mode bar widget.\n"
         f"// exo-window-mode: {mode}\n"
-        f"{no_csd}"
+        "prefer-no-csd\n"
         "window-rule {\n"
         f"    open-floating {floating}\n"
         "}\n"
@@ -97,6 +97,31 @@ class WindowModes:
         data = self._niri_msg(["windows"])
         return data if isinstance(data, list) else None
 
+    def _get_outputs(self):
+        data = self._niri_msg(["outputs"])
+        return data if isinstance(data, dict) else None
+
+    def _is_fullscreen_window(self, window, workspaces, outputs):
+        layout = window.get("layout") or {}
+        if layout.get("tile_pos_in_workspace_view") is not None:
+            return False
+        size = layout.get("tile_size") or layout.get("window_size")
+        if not size or not outputs:
+            return False
+        ws = next(
+            (w for w in (workspaces or []) if w.get("id") == window.get("workspace_id")),
+            None,
+        )
+        out_name = ws.get("output") if ws else None
+        out = outputs.get(out_name) if isinstance(outputs, dict) else None
+        logical = (out or {}).get("logical") if isinstance(out, dict) else None
+        if not logical:
+            return False
+        return (
+            int(size[0]) >= int(logical.get("width", 0)) - 1
+            and int(size[1]) >= int(logical.get("height", 0)) - 1
+        )
+
     def _read_mode(self):
         try:
             with open(_mode_file()) as f:
@@ -123,6 +148,7 @@ class WindowModes:
         windows = self._get_windows()
         if not windows:
             return
+        outputs = self._get_outputs()
 
         minimized = {
             ws.get("id") for ws in (workspaces or []) if ws.get("name") == MINIMIZED_WORKSPACE
@@ -135,6 +161,9 @@ class WindowModes:
             if window.get("workspace_id") in minimized:
                 continue
             if bool(window.get("is_floating")) == target_floating:
+                continue
+            # Do not take fullscreen windows out of fullscreen.
+            if self._is_fullscreen_window(window, workspaces, outputs):
                 continue
             self._niri_action([action, "--id", str(window["id"])])
 
@@ -331,6 +360,8 @@ class WindowModes:
         )
         if self._mode == MODE_DESKTOP:
             self._niri_action(["move-window-to-floating", "--id", str(window_id)])
+        else:
+            self._niri_action(["move-window-to-tiling", "--id", str(window_id)])
         self._niri_action(["focus-window", "--id", str(window_id)])
         self.refresh_minimized()
 
