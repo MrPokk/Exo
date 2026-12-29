@@ -12,6 +12,7 @@ import subprocess
 import shutil
 import hashlib
 import tempfile
+import re
 
 
 class ExoInstaller:
@@ -707,16 +708,209 @@ class ExoInstaller:
     def _niri_source_dir(self):
         return os.path.join(self.source_dir, "exodefaults", "niri")
 
+    def _niri_fork_dir(self):
+        return os.path.join(self.source_dir, "niri")
+
+    def _niri_fork_hash(self, fork_dir):
+        hasher = hashlib.sha256()
+        for root, dirs, files in os.walk(fork_dir):
+            dirs[:] = sorted(
+                d for d in dirs if d not in (".git", "target", "__pycache__")
+            )
+            rel_root = os.path.relpath(root, fork_dir)
+            if rel_root == os.path.join("src", "tests"):
+                dirs[:] = [d for d in dirs if d != "snapshots"]
+            for name in sorted(files):
+                path = os.path.join(root, name)
+                rel_path = os.path.relpath(path, fork_dir)
+                hasher.update(rel_path.encode())
+                hasher.update(b"\0")
+                with open(path, "rb") as f:
+                    for chunk in iter(lambda: f.read(1024 * 1024), b""):
+                        hasher.update(chunk)
+                hasher.update(b"\0")
+        return hasher.hexdigest()
+
+    def _install_niri_build_deps(self):
+        if os.path.exists("/etc/arch-release"):
+            packages = []
+            if not shutil.which("cargo"):
+                packages.append("rust")
+            if not shutil.which("clang"):
+                packages.append("clang")
+            if not shutil.which("pkg-config"):
+                packages.append("pkgconf")
+            if not shutil.which("git"):
+                packages.append("git")
+            if packages:
+                return self.run_command(
+                    ["sudo", "pacman", "-S", "--needed", "--noconfirm"] + packages
+                )
+            return True
+        if os.path.exists("/etc/fedora-release"):
+            packages = []
+            if not shutil.which("cargo"):
+                packages.append("cargo")
+            if not shutil.which("clang"):
+                packages.append("clang")
+            if not shutil.which("pkg-config"):
+                packages.append("pkgconf-pkg-config")
+            if not shutil.which("git"):
+                packages.append("git")
+            if packages:
+                return self.run_command(["sudo", "dnf", "install", "-y"] + packages)
+            return True
+        if os.path.exists("/etc/lsb-release"):
+            packages = []
+            if not shutil.which("cargo"):
+                packages.append("cargo")
+            if not shutil.which("clang"):
+                packages.append("clang")
+            if not shutil.which("pkg-config"):
+                packages.append("pkg-config")
+            if not shutil.which("git"):
+                packages.append("git")
+            if packages:
+                return self.run_command(["sudo", "apt", "install", "-y"] + packages)
+            return True
+        return shutil.which("cargo") is not None
+
+    def install_patched_niri(self):
+        self.print_header("Installing Exo Patched Niri")
+        fork_dir = self._niri_fork_dir()
+        if not fork_dir or not os.path.isfile(os.path.join(fork_dir, "Cargo.toml")):
+            print(
+                f"{self.Colors.YELLOW}Bundled patched Niri source not found, skipping.{self.Colors.ENDC}"
+            )
+            return False
+
+        dest = "/usr/local/bin/niri"
+        stamp_path = "/usr/local/share/exo/niri-build.sha256"
+        source_hash = self._niri_fork_hash(fork_dir)
+
+        if not self.dry_run and os.path.isfile(dest) and os.path.isfile(stamp_path):
+            try:
+                with open(stamp_path) as f:
+                    installed_hash = f.read().strip()
+            except OSError:
+                installed_hash = None
+            if installed_hash == source_hash:
+                print(
+                    f"{self.Colors.GREEN}Patched Niri is already installed at {dest}.{self.Colors.ENDC}"
+                )
+                return True
+
+        if not self.dry_run and not self._install_niri_build_deps():
+            print(
+                f"{self.Colors.RED}Failed to install Niri build dependencies.{self.Colors.ENDC}"
+            )
+            return False
+
+        target_dir = os.path.join(
+            os.path.expanduser("~/.cache"), "exo", "niri-build"
+        )
+        env = os.environ.copy()
+        env["CARGO_TARGET_DIR"] = target_dir
+        env["NIRI_BUILD_COMMIT"] = "exo-floating-snap"
+
+        print(
+            f"{self.Colors.YELLOW}Building patched Niri from bundled source (this may take a while)...{self.Colors.ENDC}"
+        )
+        result = self.run_command(
+            ["cargo", "build", "--release", "--locked", "--features", "default"],
+            cwd=fork_dir,
+            env=env,
+        )
+        if result is None or (
+            hasattr(result, "returncode") and result.returncode != 0
+        ):
+            print(
+                f"{self.Colors.RED}Failed to build patched Niri.{self.Colors.ENDC}"
+            )
+            return False
+
+        built = os.path.join(target_dir, "release", "niri")
+        if self.dry_run:
+            print(
+                f"{self.Colors.YELLOW}[DRY RUN] Would install patched Niri to {dest}.{self.Colors.ENDC}"
+            )
+            return True
+
+        if not os.path.isfile(built):
+            print(
+                f"{self.Colors.RED}Built Niri binary not found at {built}.{self.Colors.ENDC}"
+            )
+            return False
+
+        result = self.run_command(["sudo", "install", "-Dm755", built, dest])
+        if result is None or (
+            hasattr(result, "returncode") and result.returncode != 0
+        ):
+            print(
+                f"{self.Colors.RED}Failed to install patched Niri to {dest}.{self.Colors.ENDC}"
+            )
+            return False
+
+        tmp_stamp = None
+        try:
+            with tempfile.NamedTemporaryFile("w", delete=False) as f:
+                f.write(source_hash + "\n")
+                tmp_stamp = f.name
+            result = self.run_command(
+                ["sudo", "install", "-Dm644", tmp_stamp, stamp_path]
+            )
+        finally:
+            if tmp_stamp and os.path.exists(tmp_stamp):
+                os.remove(tmp_stamp)
+
+        if result is None or (
+            hasattr(result, "returncode") and result.returncode != 0
+        ):
+            print(
+                f"{self.Colors.YELLOW}Warning: could not write Niri build stamp.{self.Colors.ENDC}"
+            )
+
+        print(
+            f"{self.Colors.GREEN}Patched Niri installed to {dest} (overrides /usr/bin/niri).{self.Colors.ENDC}"
+        )
+        print(
+            f"{self.Colors.YELLOW}Restart your Niri session to use it. To restore stock Niri: sudo rm {dest}{self.Colors.ENDC}"
+        )
+        return True
+
     def _niri_config_uses_split_layout(self, config_path):
         try:
             with open(config_path) as f:
                 content = f.read()
         except OSError:
             return False
-        return any(
-            line.lstrip().startswith("include") and '"exo/' in line
-            for line in content.splitlines()
-        )
+        includes = set()
+        for line in content.splitlines():
+            match = re.match(
+                r'^\s*include\s+(?:optional=(?:true|false)\s+)?"([^"]+)"',
+                line,
+            )
+            if match and match.group(1).startswith("exo/"):
+                includes.add(match.group(1))
+        required = {"exo/general.kdl", "exo/input.kdl", "exo/layout.kdl"}
+        return required.issubset(includes)
+
+    @staticmethod
+    def _extract_kdl_block(content, name):
+        lines = content.splitlines()
+        start = None
+        depth = 0
+        for idx, line in enumerate(lines):
+            code = line.split("//", 1)[0]
+            if start is None:
+                if re.match(r"^\s*" + re.escape(name) + r"\s*\{", code):
+                    start = idx
+                    depth = code.count("{") - code.count("}")
+            else:
+                depth += code.count("{") - code.count("}")
+            if start is not None and depth <= 0:
+                return "\n".join(lines[start : idx + 1])
+        return None
 
     def _ensure_legacy_niri_mode(self):
         mode_dest = os.path.join(self.config_dir, "niri", "exo-mode.kdl")
@@ -762,10 +956,28 @@ class ExoInstaller:
         backup_path = niri_config + ".bak"
         print(f"Backing up {niri_config} to {backup_path}...")
         shutil.copy2(niri_config, backup_path)
+        try:
+            with open(niri_config) as f:
+                legacy = f.read()
+        except OSError:
+            legacy = ""
         shutil.copy2(
             os.path.join(self._niri_source_dir(), "config.kdl"), niri_config
         )
         self._install_niri_exo_configs(update_managed=False)
+        # Keep the user's existing top-level sections when splitting a legacy config.
+        section_files = {
+            "input": "input.kdl",
+            "layout": "layout.kdl",
+            "animations": "animations.kdl",
+            "binds": "binds.kdl",
+        }
+        for section, filename in section_files.items():
+            block = self._extract_kdl_block(legacy, section)
+            if block:
+                dest = os.path.join(niri_config_dir, "exo", filename)
+                with open(dest, "w") as f:
+                    f.write(block + "\n")
 
     def update_niri_configs(self):
         niri_config_dir = os.path.join(self.config_dir, "niri")
@@ -932,6 +1144,8 @@ class ExoInstaller:
         if not desktop_env:
             return
 
+        self.install_patched_niri()
+
         core_folders = ["ignis", "matugen"]
         for folder in core_folders:
             source = os.path.join(self.source_dir, folder)
@@ -1035,6 +1249,7 @@ class ExoInstaller:
             shutil.copyfile(preview_colors, preview_colors_dest)
 
         self.update_niri_configs()
+        self.install_patched_niri()
         self.ensure_wayland_environment()
         print(f"\n{self.Colors.GREEN}Update check complete.{self.Colors.ENDC}")
 
@@ -1204,6 +1419,12 @@ class ExoInstaller:
             print(f"- exoupdate command ({command_path})")
             items_found = True
 
+        patched_niri_path = "/usr/local/bin/niri"
+        niri_stamp_path = "/usr/local/share/exo/niri-build.sha256"
+        if os.path.exists(patched_niri_path):
+            print(f"- patched Niri binary ({patched_niri_path})")
+            items_found = True
+
         if not items_found and not self.dry_run:
             print(
                 f"{self.Colors.YELLOW}No Exo files found to uninstall.{self.Colors.ENDC}"
@@ -1251,6 +1472,29 @@ class ExoInstaller:
                     )
                     print(
                         f"{self.Colors.YELLOW}Please remove it manually: sudo rm {command_path}{self.Colors.ENDC}"
+                    )
+
+        if os.path.exists(patched_niri_path):
+            print("Removing patched Niri binary (requires sudo)...")
+            cmd = [
+                "sudo",
+                "rm",
+                "-f",
+                patched_niri_path,
+                niri_stamp_path,
+            ]
+            result = self.run_command(cmd)
+            if not self.dry_run:
+                if result and result.returncode == 0:
+                    print(
+                        f"{self.Colors.GREEN}Removed patched Niri binary; stock Niri will be used.{self.Colors.ENDC}"
+                    )
+                else:
+                    print(
+                        f"{self.Colors.RED}Failed to remove patched Niri binary.{self.Colors.ENDC}"
+                    )
+                    print(
+                        f"{self.Colors.YELLOW}Please remove it manually: sudo rm {patched_niri_path}{self.Colors.ENDC}"
                     )
 
         wallpaper_path = os.path.expanduser("~/Pictures/Wallpapers/default.png")

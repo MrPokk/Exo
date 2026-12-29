@@ -140,6 +140,11 @@
     font-weight: 500;
     padding: 0.2rem 1rem;
     margin-bottom: 0.2rem;
+
+    .m3-icon {
+        font-size: 1.2rem;
+        line-height: 1.5;
+    }
 }
 
 .settings-row,
@@ -228,7 +233,13 @@
         min-width: 0;
     }
 
-    &.recording .bind-combo {
+    &.recording .preset-group {
+    .preset-button {
+        min-width: 84px;
+    }
+}
+
+.bind-combo {
         background-color: colors.$primary;
         .bind-combo-label {
             color: colors.$on_primary;

@@ -115,6 +115,10 @@ class UserSettings(OptionsManager):
 
         class Launcher(OptionsGroup):
             layout: str = "grid"
+            pinned_apps: TrackedList[str] = TrackedList()
+
+        class Dock(OptionsGroup):
+            pinned_apps: TrackedList[str] = TrackedList()
 
         class Misc(OptionsGroup):
             shell_corners: bool = True
@@ -125,6 +129,7 @@ class UserSettings(OptionsManager):
         bar2 = Bar2()
         notifications = Notifications()
         launcher = Launcher()
+        dock = Dock()
         misc = Misc()
 
     class Services(OptionsGroup):

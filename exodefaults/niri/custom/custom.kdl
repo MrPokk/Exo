@@ -1,0 +1,18 @@
+// Your personal Niri settings. Exo never overwrites this file.
+//
+// Niri only allows one top-level block for most sections (binds, layout, input,
+// environment, animations, gestures, overview, etc.). Those defaults live in
+// ~/.config/niri/exo/*.kdl; edit them there if you need to change them.
+//
+// This file is for sections that can be repeated, for example:
+//
+// window-rule {
+//     match app-id=r#"firefox$"#
+//     open-floating true
+// }
+//
+// output "HDMI-A-1" {
+//     mode "1920x1080@60"
+// }
+//
+// spawn-at-startup "some-app"

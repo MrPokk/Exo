@@ -1,0 +1,12 @@
+// Main Niri config installed by Exo.
+// Exo-managed defaults live in exo/.
+// Your own settings live in custom/custom.kdl and are never overwritten by Exo.
+
+include optional=true "exo/general.kdl"
+include optional=true "exo/input.kdl"
+include optional=true "exo/layout.kdl"
+include optional=true "exo/animations.kdl"
+include optional=true "exo/mode.kdl"
+include optional=true "exo/window-rules.kdl"
+include optional=true "exo/binds.kdl"
+include optional=true "custom/custom.kdl"

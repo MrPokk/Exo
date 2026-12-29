@@ -104,6 +104,7 @@ curl -sSL https://raw.githubusercontent.com/MrPokk/Exo/main/exoinstall.py -o exo
 
 The installer will:
 - Install all required dependencies for your distribution
+- Build the patched Niri bundled in `./niri` and install it to `/usr/local/bin/niri` (overrides stock `/usr/bin/niri`; survives system updates, remove with `sudo rm /usr/local/bin/niri`)
 - Clone Exo and set up configuration files
 - Configure Matugen templates
 - Set up GTK theme

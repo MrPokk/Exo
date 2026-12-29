@@ -29,7 +29,8 @@ gi.require_version("Pango", "1.0")
 from gi.repository import Gdk, GLib, Gtk, Gtk4LayerShell, Pango
 
 THRESHOLD = 48          # px: distance that triggers a snap
-STABLE_POLLS = 2        # polls a window must sit still in a zone before snapping
+SETTLE_POLLS = 3        # polls to wait after a snap before checking geometry
+DRAG_FLUSH_MS = 16      # how often a titlebar drag is sent to niri
 POLL_MS = 100           # poll interval (ms)
 DRAG_OUT_THRESHOLD = 16  # px a snapped window must move to un-snap
 TITLEBAR_HEIGHT = 28
@@ -106,6 +107,37 @@ def niri_action(*args):
         )
     except Exception:
         pass
+
+
+def move_by(wid, dx, dy):
+    dx, dy = int(round(dx)), int(round(dy))
+    if dx or dy:
+        niri_action(
+            "move-floating-window", "--id", str(wid), f"--x={dx:+d}", f"--y={dy:+d}"
+        )
+
+
+def set_size(wid, w, h):
+    niri_action("set-window-width", "--id", str(wid), str(max(int(w), 1)))
+    niri_action("set-window-height", "--id", str(wid), str(max(int(h), 1)))
+
+
+def pointer_target(px, py, work):
+    """Snap zone for a cursor position (titlebar drag), or None."""
+    wx, wy, ww, wh = work["x"], work["y"], work["w"], work["h"]
+    left = px <= wx + THRESHOLD
+    right = px >= wx + ww - THRESHOLD
+    top = py <= wy + THRESHOLD
+    bottom = py >= wy + wh - THRESHOLD
+    lw, th = ww // 2, wh // 2
+    x, w = (wx, lw) if left else (wx + lw, ww - lw)
+    if left or right:
+        if top:
+            return (x, wy, w, th)
+        if bottom:
+            return (x, wy + th, w, wh - th)
+        return (x, wy, w, wh)
+    return (wx, wy, ww, wh) if top else None
 
 
 def _user_settings_path():
@@ -236,6 +268,7 @@ class SnapManager:
     def __init__(self):
         self._preview_windows = {}
         self._state = {}
+        self._last_outputs = {}
         self._css_installed = False
         self._titlebars = TitlebarManager(self)
         self._insets_cache = None
@@ -381,7 +414,7 @@ class SnapManager:
             Gtk4LayerShell.Edge.RIGHT,
         ):
             Gtk4LayerShell.set_anchor(win, e, True)
-        Gtk4LayerShell.set_exclusive_zone(win, 0)
+        Gtk4LayerShell.set_exclusive_zone(win, -1)
         Gtk4LayerShell.set_keyboard_mode(win, Gtk4LayerShell.KeyboardMode.NONE)
         for e in (
             Gtk4LayerShell.Edge.TOP,
@@ -438,12 +471,19 @@ class SnapManager:
 
     @staticmethod
     def _present_preview(data):
+        log("PRESENT preview idle")
         try:
             data["win"].set_visible(True)
             data["win"].present()
-        except Exception:
-            pass
+            log("PRESENT preview after", data["win"].get_mapped())
+        except Exception as e:
+            log("PRESENT preview error", repr(e))
         return False
+
+    def show_zone(self, output_name, zone):
+        info = self._last_outputs.get(output_name)
+        if info:
+            self._show_preview(output_name, info, zone)
 
     def hide_preview(self, destroy=False):
         for data in self._preview_windows.values():
@@ -501,15 +541,8 @@ class SnapManager:
             lg = out["logical"]
             ox, oy = int(lg.get("x", 0)), int(lg.get("y", 0))
             ow, oh = int(lg.get("width", 0)), int(lg.get("height", 0))
-            report_global = False
-            # niri reports positions in workspace view coordinates, which are
-            # monitor-local. Tolerate global coordinates if a compositor
-            # version returns them instead.
-            if (ox or oy) and not (0 <= x < ow and 0 <= y < oh):
-                if ox <= x < ox + ow and oy <= y < oy + oh:
-                    x -= ox
-                    y -= oy
-                    report_global = True
+            # Positions are output-local view coordinates.
+            size = (win.get("layout") or {}).get("window_size") or (w, h)
             infos.append(
                 {
                     "id": int(win["id"]),
@@ -518,40 +551,40 @@ class SnapManager:
                     "is_floating": bool(win.get("is_floating")),
                     "rect": (x, y, w, h),
                     "output": out_name,
-                    "offset": (ox, oy) if report_global else (0, 0),
+                    "win_size": (int(size[0]), int(size[1])),
+                    "border": (max(w - int(size[0]), 0), max(h - int(size[1]), 0)),
                 }
             )
         return infos
 
     # ------------------------------------------------------------------ snap
-    def _apply_snap(self, info, target):
-        wid = info["id"]
-        tx, ty, tw, th = target
-        ox, oy = info.get("offset", (0, 0))
-        # niri set-window-width/height take an absolute size when no sign is
-        # given, while move-floating-window takes absolute coordinates.
-        niri_action("set-window-width", "--id", str(wid), str(int(tw)))
-        niri_action("set-window-height", "--id", str(wid), str(int(th)))
-        niri_action(
-            "move-floating-window",
-            "--id",
-            str(wid),
-            "--x",
-            str(int(tx + ox)),
-            "--y",
-            str(int(ty + oy)),
-        )
-        log(
-            f"SNAP wid={wid} to=({tx},{ty},{tw},{th}) from={info['rect']}"
+    def state_for(self, wid):
+        return self._state.setdefault(
+            wid, {"restore": None, "snap": None, "settle": 0, "native": False, "rect": None}
         )
 
-    def _restore_size(self, wid, size, rect):
-        rw, rh = size
-        if rect[2] != rw:
-            niri_action("set-window-width", "--id", str(wid), str(int(rw)))
-        if rect[3] != rh:
-            niri_action("set-window-height", "--id", str(wid), str(int(rh)))
-        log(f"RESTORE wid={wid} size=({rw},{rh}) at={rect}")
+    def snap(self, info, zone, restore_size=None):
+        """Put window + titlebar into zone."""
+        st = self.state_for(info["id"])
+        zx, zy, zw, zh = zone
+        x, y = info["rect"][:2]
+        bx, by = info["border"]
+        if st["snap"] is None:
+            st["restore"] = restore_size or info["win_size"]
+        want = (zx, zy + TITLEBAR_HEIGHT)
+        set_size(info["id"], zw - bx, zh - TITLEBAR_HEIGHT - by)
+        move_by(info["id"], want[0] - x, want[1] - y)
+        st.update(snap=want, settle=SETTLE_POLLS, rect=None)
+        log(f"SNAP wid={info['id']} zone={zone} from={info['rect']}")
+
+    def unsnap(self, wid):
+        """Restore the pre-snap size. Returns it, or None if not snapped."""
+        st = self.state_for(wid)
+        size = st["restore"] if st["snap"] is not None else None
+        if size:
+            set_size(wid, *size)
+        st.update(snap=None, restore=None, settle=0, rect=None)
+        return size
 
     def poll(self, mode, windows, outputs, workspaces=None):
         if mode == MODE_TILING:
@@ -561,113 +594,54 @@ class SnapManager:
             return
 
         outputs_info = self._outputs_info(outputs)
+        self._last_outputs = outputs_info
         infos = self._collect(windows, outputs_info, workspaces)
-
         floating = [i for i in infos if i["is_floating"]]
-        floating_ids = {i["id"] for i in floating}
-        for wid in list(self._state.keys()):
-            if wid not in floating_ids:
+
+        alive = {w.get("id") for w in windows}
+        for wid in list(self._state):
+            if wid not in alive:
                 del self._state[wid]
 
-        preview = None
+        # While niri itself drags a window (Mod+drag or the app's own header)
+        # it stays in the list but has no position. Remember that, and treat
+        # the position coming back as the release.
+        for win in windows:
+            pos = (win.get("layout") or {}).get("tile_pos_in_workspace_view")
+            if win.get("is_floating") and win.get("workspace_id") is None and pos is None:
+                self.state_for(win["id"])["native"] = True
 
         for info in floating:
-            wid = info["id"]
+            st = self.state_for(info["id"])
+            if self._titlebars.is_dragging(info["id"]):
+                continue
             rect = info["rect"]
-            out_name = info["output"]
-            out = outputs_info[out_name]
+            x, y, w, h = rect
 
-            st = self._state.get(wid)
-            if st is None or st.get("output") != out_name:
-                st = {
-                    "rect": rect,
-                    "stable": 0,
-                    "armed": False,
-                    "snapped": False,
-                    "snap_rect": None,
-                    "restore": None,
-                    "suppress": None,
-                    "settle": 0,
-                    "output": out_name,
-                }
-                self._state[wid] = st
-
-            last_rect = st["rect"]
-            moved = rect != last_rect
-            resized = rect[2] != last_rect[2] or rect[3] != last_rect[3]
-            st["rect"] = rect
-
-            if st["snapped"]:
-                if st["settle"] > 0:
-                    st["settle"] -= 1
-                    if st["settle"] == 0:
-                        # Remember the geometry niri actually applied (minimum
-                        # size constraints can clamp it).
-                        st["snap_rect"] = rect
-                    continue
-                if rect != st["snap_rect"]:
-                    sx, sy, sw, sh = st["snap_rect"]
-                    pos_delta = abs(rect[0] - sx) + abs(rect[1] - sy)
-                    size_delta = abs(rect[2] - sw) + abs(rect[3] - sh)
-                    if pos_delta > DRAG_OUT_THRESHOLD:
-                        restore = st.get("restore")
-                        if restore:
-                            self._restore_size(wid, restore, rect)
-                        old_snapped = st["snap_rect"]
-                        st["snapped"] = False
-                        st["restore"] = None
-                        st["snap_rect"] = None
-                        st["suppress"] = old_snapped
-                        st["stable"] = 0
-                        st["armed"] = True
-                    elif size_delta > 1:
-                        # The user resized the snapped window manually.
-                        st["snapped"] = False
-                        st["restore"] = None
-                        st["snap_rect"] = None
-                        st["suppress"] = None
-                        st["stable"] = 0
-                        st["armed"] = False
-                    else:
-                        st["snap_rect"] = rect
+            if st["native"]:
+                st["native"] = False
+                work = outputs_info[info["output"]]["work"]
+                frame = (x, y - TITLEBAR_HEIGHT, w, h + TITLEBAR_HEIGHT)
+                zone = compute_target(frame, work)
+                if zone:
+                    self.snap(info, zone)
+                else:
+                    self.unsnap(info["id"])
                 continue
 
-            target = compute_target(rect, out["work"])
-            if target is not None and st["suppress"] is not None:
-                if tuple(target) == tuple(st["suppress"]):
-                    target = None
-                else:
-                    st["suppress"] = None
-            if target is None:
-                st["suppress"] = None
-
-            if resized:
-                # Resizing by a window edge is not a drag-to-edge gesture.
-                st["armed"] = False
-                st["stable"] = 0
-            elif moved:
-                st["armed"] = True
-                st["stable"] = 0
-            else:
-                st["stable"] += 1
-
-            if target is not None and st["armed"]:
-                if st["stable"] >= STABLE_POLLS:
-                    restore = (rect[2], rect[3])
-                    self._apply_snap(info, target)
-                    st["snapped"] = True
-                    st["snap_rect"] = tuple(target)
-                    st["restore"] = restore
-                    st["settle"] = 1
-                    st["stable"] = 0
-                    st["suppress"] = None
-                else:
-                    preview = (out_name, out, target)
-
-        if preview is not None:
-            self._show_preview(*preview)
-        else:
-            self.hide_preview()
+            if st["snap"] is None:
+                continue
+            if st["settle"] > 0:
+                st["settle"] -= 1
+                if st["settle"] == 0:
+                    # Correct the position once, then remember what niri applied.
+                    move_by(info["id"], st["snap"][0] - x, st["snap"][1] - y)
+                continue
+            if st["rect"] is None:
+                st["rect"] = rect
+            elif rect != st["rect"]:
+                # Moved or resized by other means: no longer snapped.
+                st.update(snap=None, restore=None, rect=None)
 
         self._titlebars.refresh(mode, floating, outputs_info)
 
@@ -688,8 +662,11 @@ class TitlebarSurface:
         self._h = 0
         self._out_w = 1
         self._out_h = 1
-        self._offset = (0, 0)
-        self._drag_start = (0, 0)
+        self.info = None
+        self.work = None
+        self.dragging = False
+        self._flush_id = 0
+        self._restore_size = None
 
         win = Gtk.Window()
         Gtk4LayerShell.init_for_window(win)
@@ -699,7 +676,7 @@ class TitlebarSurface:
         Gtk4LayerShell.set_anchor(win, Gtk4LayerShell.Edge.LEFT, True)
         Gtk4LayerShell.set_anchor(win, Gtk4LayerShell.Edge.BOTTOM, False)
         Gtk4LayerShell.set_anchor(win, Gtk4LayerShell.Edge.RIGHT, False)
-        Gtk4LayerShell.set_exclusive_zone(win, 0)
+        Gtk4LayerShell.set_exclusive_zone(win, -1)
         Gtk4LayerShell.set_keyboard_mode(win, Gtk4LayerShell.KeyboardMode.NONE)
         if monitor is not None:
             try:
@@ -733,30 +710,79 @@ class TitlebarSurface:
         drag = Gtk.GestureDrag()
         drag.connect("drag-begin", self._on_drag_begin)
         drag.connect("drag-update", self._on_drag_update)
+        drag.connect("drag-end", self._on_drag_end)
         box.add_controller(drag)
 
         self._win = win
 
-    def _on_drag_begin(self, _gesture, _start_x, _start_y):
-        self._drag_start = (self._x, self._y)
-        niri_action("focus-window", "--id", str(self.wid))
+    def _on_drag_begin(self, gesture, start_x, start_y):
+        if self.info is None:
+            return
+        picked = self._box.pick(start_x, start_y, Gtk.PickFlags.DEFAULT)
+        if picked is not None and (picked == self._close or picked.is_ancestor(self._close)):
+            return
+        snap = self.manager.snap_manager
+        wid = self.wid
+        niri_action("focus-window", "--id", str(wid))
+        x, y = self.info["rect"][:2]
+        # Cursor in output coordinates. The surface is not moved during the
+        # drag, so gesture offsets stay true deltas (no jitter).
+        self._pointer = (self._x + start_x, self._y + start_y)
+        self._start = (x, y)
+        self._sent = [0, 0]
+        self._delta = (0, 0)
+        self._zone = None
+        self._base = (0, 0)
+        size = snap.unsnap(wid)
+        self._restore_size = size
+        if size:
+            # Keep the restored window under the cursor.
+            ratio = start_x / max(self._w, 1)
+            self._base = (self._pointer[0] - ratio * size[0] - x, 0)
+        self.dragging = True
+        self._win.set_opacity(0.0)
+        self._flush_id = GLib.timeout_add(DRAG_FLUSH_MS, self._flush)
 
     def _on_drag_update(self, _gesture, dx, dy):
-        nx = int(round(self._drag_start[0] + dx))
-        ny = int(round(self._drag_start[1] + dy))
-        nx = max(0, min(nx, max(self._out_w - 20, 0)))
-        ny = max(0, min(ny, max(self._out_h - TITLEBAR_HEIGHT, 0)))
-        self._position(nx, ny)
-        ox, oy = self._offset
-        niri_action(
-            "move-floating-window",
-            "--id",
-            str(self.wid),
-            "--x",
-            str(int(nx + ox)),
-            "--y",
-            str(int(ny + oy)),
-        )
+        if not self.dragging:
+            return
+        self._delta = (dx, dy)
+        zone = pointer_target(self._pointer[0] + dx, self._pointer[1] + dy, self.work)
+        if zone != self._zone:
+            self._zone = zone
+            snap = self.manager.snap_manager
+            if zone:
+                snap.show_zone(self.info["output"], zone)
+            else:
+                snap.hide_preview()
+
+    def _flush(self):
+        nx = int(round(self._base[0] + self._delta[0]))
+        ny = int(round(self._base[1] + self._delta[1]))
+        move_by(self.wid, nx - self._sent[0], ny - self._sent[1])
+        self._sent = [nx, ny]
+        return True
+
+    def _on_drag_end(self, _gesture, dx, dy):
+        if not self.dragging:
+            return
+        self._on_drag_update(_gesture, dx, dy)
+        self._flush()
+        GLib.source_remove(self._flush_id)
+        self.dragging = False
+        snap = self.manager.snap_manager
+        snap.hide_preview()
+        if self._zone and (dx or dy):
+            x = self._start[0] + self._sent[0]
+            y = self._start[1] + self._sent[1]
+            w, h = self.info["rect"][2:]
+            snap.snap(
+                {**self.info, "rect": (x, y, w, h)},
+                self._zone,
+                restore_size=self._restore_size,
+            )
+        self._restore_size = None
+        self._win.set_opacity(1.0)
 
     def _position(self, x, y):
         if self._x == x and self._y == y:
@@ -769,15 +795,15 @@ class TitlebarSurface:
     def _on_close(self, _button):
         self.manager.close_window(self.wid)
 
-    def update(self, rect, title, out_w, out_h, offset):
-        x, y, w, h = rect
-        self._out_w = max(int(out_w), 1)
-        self._out_h = max(int(out_h), 1)
-        self._offset = offset
-        x = max(0, min(int(x), self._out_w - 1))
-        y = max(0, min(int(y), self._out_h - 1))
-        w = max(1, min(int(w), self._out_w - x))
-        h = max(1, min(TITLEBAR_HEIGHT, int(h)))
+    def update(self, info, work):
+        self.info, self.work = info, work
+        title = info["title"]
+        x, y, w, _h = info["rect"]
+        # The bar sits above the window, but never under a top panel.
+        y = max(y - TITLEBAR_HEIGHT, work["y"])
+        x = max(0, min(x, work["ow"] - 1))
+        w = max(1, min(w, work["ow"] - x))
+        h = TITLEBAR_HEIGHT
         if self._label.get_label() != title:
             self._label.set_label(title)
         if (w, h) != (self._w, self._h):
@@ -791,6 +817,10 @@ class TitlebarSurface:
 
 
     def destroy(self):
+        if self.dragging:
+            GLib.source_remove(self._flush_id)
+            self.dragging = False
+            self.manager.snap_manager.hide_preview()
         try:
             self._win.destroy()
         except Exception:
@@ -799,18 +829,27 @@ class TitlebarSurface:
 
 class TitlebarManager:
     def __init__(self, snap_manager):
-        self._snap = snap_manager
+        self.snap_manager = snap_manager
         self._bars = {}
+
+    def is_dragging(self, wid):
+        tb = self._bars.get(wid)
+        return tb is not None and tb.dragging
 
     def refresh(self, mode, floating_infos, outputs_info):
         if mode != MODE_DESKTOP:
             self.remove_all()
             return
         active = set()
+        log(
+            "REFRESH floating", len(floating_infos),
+            "outs", list(outputs_info), "bars", len(self._bars),
+        )
         for info in floating_infos:
             wid = info["id"]
             out = outputs_info.get(info["output"])
             if out is None:
+                log("REFRESH skip wid", wid, "no output", info["output"])
                 continue
             out_info = out
             monitor = out_info.get("monitor")
@@ -819,28 +858,36 @@ class TitlebarManager:
             if tb is None or tb.output_name != info["output"]:
                 if tb is not None:
                     tb.destroy()
-                tb = TitlebarSurface(self, wid, info["output"], monitor)
+                try:
+                    tb = TitlebarSurface(self, wid, info["output"], monitor)
+                except Exception as e:
+                    log("REFRESH create failed wid", wid, repr(e))
+                    continue
                 self._bars[wid] = tb
                 created = True
-            lg = out_info["logical"]
-            rect = info["rect"]
-            tb.update(
-                rect,
-                info.get("title") or "Untitled",
-                int(lg.get("width", 1)),
-                int(lg.get("height", 1)),
-                info.get("offset", (0, 0)),
-            )
+                log("REFRESH created wid", wid, "monitor", monitor)
+            if not tb.dragging:
+                tb.update(info, out_info["work"])
             if created:
-                GLib.idle_add(self._present_if_active, tb)
+                tb.present()
+                log("REFRESH presented wid", wid)
             active.add(wid)
         for wid in list(self._bars.keys()):
             if wid not in active:
                 self._bars.pop(wid).destroy()
 
     def _present_if_active(self, tb):
-        if tb in self._bars.values():
+        active = tb in self._bars.values()
+        log("PRESENT idle wid", tb.wid, "active", active)
+        if active:
             tb.present()
+            try:
+                w = tb._win.get_width()
+                h = tb._win.get_height()
+                m = tb._win.get_mapped()
+            except Exception as e:
+                w = h = m = repr(e)
+            log("PRESENT after wid", tb.wid, "size", w, h, "mapped", m)
         return False
 
     def close_window(self, wid):
@@ -866,6 +913,7 @@ def _poll(snap, state):
         if mode != state.get("mode"):
             state["mode"] = mode
             snap.disable()
+        log("TICK mode", mode, "wins", len(windows), "out", len(outputs), "ws", len(workspaces))
         snap.poll(mode, windows, outputs, workspaces)
     except Exception as e:
         log("poll error:", repr(e))

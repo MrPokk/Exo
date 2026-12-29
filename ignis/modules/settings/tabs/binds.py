@@ -155,21 +155,25 @@ class BindsTab(widgets.Box):
         category.append(CategoryLabel(tr('text.presets'), "keyboard"))
 
         self.preset_buttons = {}
-        buttons_box = widgets.Box(spacing=5, halign="end", hexpand=False)
         presets = [
-            ("standard", tr('text.standard'), "restore"),
-            ("ctrl", tr('text.ctrl'), "keyboard_command_key"),
+            ("standard", tr('text.standard')),
+            ("ctrl", tr('text.ctrl')),
         ]
-        for key, label, icon in presets:
+        preset_list = []
+        for key, label in presets:
             button = Button.button(
                 label=label,
-                icon=icon,
                 on_click=lambda _, k=key: self._apply_preset(k),
-                shape="square",
+                type="tonal",
                 size="xs",
             )
+            button.add_css_class("preset-button")
             self.preset_buttons[key] = button
-            buttons_box.append(button)
+            preset_list.append(button)
+        buttons_box = Button.connected_group(
+            preset_list, halign="end", hexpand=False
+        )
+        buttons_box.add_css_class("preset-group")
 
         category.append(
             self._make_info_row(

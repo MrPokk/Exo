@@ -6,6 +6,7 @@ from ignis.window_manager import WindowManager
 from modules.m3components import Button
 from gi.repository import Gtk, GLib
 from ignis.menu_model import IgnisMenuModel, IgnisMenuItem, IgnisMenuSeparator
+from pinned import get_pinned_apps, is_pinned, pin_app, unpin_app
 from scripts import window_modes
 
 window_manager = WindowManager.get_default()
@@ -50,8 +51,8 @@ class Tasks(widgets.Box):
 
         self.set_spacing(4)
 
-        self.applications_service.connect(
-            "notify::pinned", lambda *args: self._update_dock()
+        user_settings.interface.dock.connect_option(
+            "pinned_apps", lambda *args: self._update_dock()
         )
         if SERVICE:
             SERVICE.connect("notify::windows", lambda *args: self._update_dock())
@@ -122,11 +123,21 @@ class Tasks(widgets.Box):
                 )
             )
 
+        self._popup_menu(parent_widget, menu_items)
+
+    def _popup_menu(self, widget, menu_items):
+        container = widget.get_child()
+        if not container:
+            return
+        if getattr(self, "_menu_popover", None) is not None:
+            try:
+                self._menu_popover.unparent()
+            except Exception:
+                pass
         popover = widgets.PopoverMenu(model=IgnisMenuModel(*menu_items))
-        container = parent_widget.get_child()
-        if container and isinstance(container, Gtk.Overlay):
-            container.add_overlay(popover)
-            popover.popup()
+        container.append(popover)
+        self._menu_popover = popover
+        popover.popup()
 
     def _create_app_button(self, app, is_open: bool, is_active: bool = False):
         bar = (
@@ -161,8 +172,10 @@ class Tasks(widgets.Box):
 
             overlay.add_overlay(indicator)
 
+        content = widgets.Box()
+        content.append(overlay)
         app_button = Button(
-            child=overlay,
+            child=content,
             on_click=lambda btn: self._handle_app_click(app, btn),
             css_classes=["app-button"],
         )
@@ -180,10 +193,9 @@ class Tasks(widgets.Box):
 
         menu_items.append(
             IgnisMenuItem(
-                label=tr('text.unpin_from_dock') if app.is_pinned else tr('text.pin_to_dock'),
+                label=tr('text.unpin_from_dock') if is_pinned("dock", app.id) else tr('text.pin_to_dock'),
                 on_activate=lambda item, app=app: (
-                    print(f"Pin/Unpin clicked for app: {app.get_name()}"),
-                    app.unpin() if app.is_pinned else app.pin(),
+                    unpin_app("dock", app) if is_pinned("dock", app.id) else pin_app("dock", app)
                 ),
             )
         )
@@ -218,11 +230,7 @@ class Tasks(widgets.Box):
                 )
 
         def show_menu(widget):
-            popover = widgets.PopoverMenu(model=IgnisMenuModel(*menu_items))
-            container = widget.get_child()
-            if container and isinstance(container, Gtk.Overlay):
-                container.add_overlay(popover)
-                popover.popup()
+            self._popup_menu(app_button, menu_items)
 
         app_button.on_right_click = show_menu
         return app_button
@@ -241,7 +249,7 @@ class Tasks(widgets.Box):
             if active_window:
                 active_app = self._get_app_from_window(active_window)
 
-        pinned_apps = self.applications_service.pinned
+        pinned_apps = get_pinned_apps("dock")
 
         open_unpinned_apps = []
         open_app_ids = set()

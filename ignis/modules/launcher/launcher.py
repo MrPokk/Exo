@@ -8,6 +8,7 @@ from user_settings import user_settings
 
 from ignis import utils, widgets
 from modules.m3components import NewButton
+from pinned import get_pinned_apps, is_pinned, pin_app, unpin_app
 from scripts import window_modes
 
 applications = ApplicationsService.get_default()
@@ -97,17 +98,14 @@ class AppItem(widgets.Button):
         self._gesture.connect("released", self.__on_right_click_released)
         self.add_controller(self._gesture)
 
-        self._application.connect("pinned", self.__on_app_state_change)
-        self._application.connect("unpinned", self.__on_app_state_change)
-
     def __on_right_click_released(self, gesture, n_press, x, y):
         menu_items = [
             IgnisMenuItem(label=self._application.name, enabled=False),
             IgnisMenuSeparator(),
             IgnisMenuItem(
-                label=tr('text.unpin_app') if self._application.is_pinned else tr('text.pin_app'),
+                label=tr('text.unpin_app') if is_pinned("launcher", self._application.id) else tr('text.pin_app'),
                 on_activate=lambda item, app=self._application: (
-                    self.__unpin_app() if app.is_pinned else self.__pin_app()
+                    self.__unpin_app() if is_pinned("launcher", app.id) else self.__pin_app()
                 ),
             ),
         ]
@@ -131,13 +129,10 @@ class AppItem(widgets.Button):
         popover.popup()
 
     def __pin_app(self):
-        self._application.pin()
+        pin_app("launcher", self._application)
 
     def __unpin_app(self):
-        self._application.unpin()
-
-    def __on_app_state_change(self, app):
-        self._launcher.refresh_pinned_apps_list()
+        unpin_app("launcher", self._application)
 
     def launch(self) -> None:
         if not window_modes.restore_app_window(self._application.id):
@@ -167,17 +162,14 @@ class PinnedAppItem(widgets.Button):
         self._gesture.connect("released", self.__on_right_click_released)
         self.add_controller(self._gesture)
 
-        self._application.connect("pinned", self.__on_app_state_change)
-        self._application.connect("unpinned", self.__on_app_state_change)
-
     def __on_right_click_released(self, gesture, n_press, x, y):
         menu_items = [
             IgnisMenuItem(label=self._application.name, enabled=False),
             IgnisMenuSeparator(),
             IgnisMenuItem(
-                label=tr('text.unpin_app') if self._application.is_pinned else tr('text.pin_app'),
+                label=tr('text.unpin_app') if is_pinned("launcher", self._application.id) else tr('text.pin_app'),
                 on_activate=lambda item, app=self._application: (
-                    self.__unpin_app() if app.is_pinned else self.__pin_app()
+                    self.__unpin_app() if is_pinned("launcher", app.id) else self.__pin_app()
                 ),
             ),
         ]
@@ -201,13 +193,10 @@ class PinnedAppItem(widgets.Button):
         popover.popup()
 
     def __pin_app(self):
-        self._application.pin()
+        pin_app("launcher", self._application)
 
     def __unpin_app(self):
-        self._application.unpin()
-
-    def __on_app_state_change(self, app):
-        self._launcher.refresh_pinned_apps_list()
+        unpin_app("launcher", self._application)
 
     def launch(self) -> None:
         if not window_modes.restore_app_window(self._application.id):
@@ -292,6 +281,9 @@ class Launcher(widgets.Window):
         )
 
         self.__update_layout_button_icon()
+        user_settings.interface.launcher.connect_option(
+            "pinned_apps", self.refresh_pinned_apps_list
+        )
         self.__populate_pinned_apps_list()
 
         self._main_content_container.append(self._search_bar_container)
@@ -409,7 +401,7 @@ class Launcher(widgets.Window):
                 self._pinned_apps_container.get_last_child()
             )
 
-        pinned_apps = applications.pinned
+        pinned_apps = get_pinned_apps("launcher")
 
         if not pinned_apps:
             self._pinned_apps_container.set_halign("center")
