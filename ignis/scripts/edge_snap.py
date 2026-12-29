@@ -419,7 +419,7 @@ class SnapManager:
 
         win.connect("realize", _clickthrough)
         win.connect("map", _clickthrough)
-        win.present()
+        win.set_visible(False)
         data = {"win": win, "fixed": fixed, "box": box}
         self._preview_windows[output_name] = data
         log("preview window created for", output_name)
@@ -434,10 +434,21 @@ class SnapManager:
         data["box"].set_size_request(max(int(w), 1), max(int(h), 1))
         data["fixed"].move(data["box"], int(x), int(y))
         data["box"].set_visible(True)
+        GLib.idle_add(self._present_preview, data)
+
+    @staticmethod
+    def _present_preview(data):
+        try:
+            data["win"].set_visible(True)
+            data["win"].present()
+        except Exception:
+            pass
+        return False
 
     def hide_preview(self, destroy=False):
         for data in self._preview_windows.values():
             data["box"].set_visible(False)
+            data["win"].set_visible(False)
         if destroy:
             for data in self._preview_windows.values():
                 try:
@@ -583,6 +594,7 @@ class SnapManager:
 
             last_rect = st["rect"]
             moved = rect != last_rect
+            resized = rect[2] != last_rect[2] or rect[3] != last_rect[3]
             st["rect"] = rect
 
             if st["snapped"]:
@@ -615,6 +627,7 @@ class SnapManager:
                         st["snap_rect"] = None
                         st["suppress"] = None
                         st["stable"] = 0
+                        st["armed"] = False
                     else:
                         st["snap_rect"] = rect
                 continue
@@ -628,7 +641,11 @@ class SnapManager:
             if target is None:
                 st["suppress"] = None
 
-            if moved:
+            if resized:
+                # Resizing by a window edge is not a drag-to-edge gesture.
+                st["armed"] = False
+                st["stable"] = 0
+            elif moved:
                 st["armed"] = True
                 st["stable"] = 0
             else:
@@ -665,8 +682,8 @@ class TitlebarSurface:
         self.wid = wid
         self.output_name = output_name
         self.monitor = monitor
-        self._x = 0
-        self._y = 0
+        self._x = None
+        self._y = None
         self._w = 0
         self._h = 0
         self._out_w = 1
@@ -676,7 +693,7 @@ class TitlebarSurface:
 
         win = Gtk.Window()
         Gtk4LayerShell.init_for_window(win)
-        Gtk4LayerShell.set_layer(win, Gtk4LayerShell.Layer.TOP)
+        Gtk4LayerShell.set_layer(win, Gtk4LayerShell.Layer.OVERLAY)
         Gtk4LayerShell.set_namespace(win, f"exo-titlebar-{wid}")
         Gtk4LayerShell.set_anchor(win, Gtk4LayerShell.Edge.TOP, True)
         Gtk4LayerShell.set_anchor(win, Gtk4LayerShell.Edge.LEFT, True)
@@ -689,10 +706,6 @@ class TitlebarSurface:
                 Gtk4LayerShell.set_monitor(win, monitor)
             except Exception:
                 pass
-        win.set_decorated(False)
-        win.set_resizable(False)
-        win.set_can_focus(False)
-        win.set_focus_on_click(False)
         win.add_css_class("titlebar-surface")
 
         self._label = Gtk.Label(label="")
@@ -746,6 +759,8 @@ class TitlebarSurface:
         )
 
     def _position(self, x, y):
+        if self._x == x and self._y == y:
+            return
         self._x = x
         self._y = y
         Gtk4LayerShell.set_margin(self._win, Gtk4LayerShell.Edge.LEFT, int(x))
@@ -774,6 +789,7 @@ class TitlebarSurface:
     def present(self):
         self._win.present()
 
+
     def destroy(self):
         try:
             self._win.destroy()
@@ -799,16 +815,13 @@ class TitlebarManager:
             out_info = out
             monitor = out_info.get("monitor")
             tb = self._bars.get(wid)
-            if (
-                tb is None
-                or tb.output_name != info["output"]
-                or tb.monitor is not monitor
-            ):
+            created = False
+            if tb is None or tb.output_name != info["output"]:
                 if tb is not None:
                     tb.destroy()
                 tb = TitlebarSurface(self, wid, info["output"], monitor)
                 self._bars[wid] = tb
-                tb.present()
+                created = True
             lg = out_info["logical"]
             rect = info["rect"]
             tb.update(
@@ -818,10 +831,17 @@ class TitlebarManager:
                 int(lg.get("height", 1)),
                 info.get("offset", (0, 0)),
             )
+            if created:
+                GLib.idle_add(self._present_if_active, tb)
             active.add(wid)
         for wid in list(self._bars.keys()):
             if wid not in active:
                 self._bars.pop(wid).destroy()
+
+    def _present_if_active(self, tb):
+        if tb in self._bars.values():
+            tb.present()
+        return False
 
     def close_window(self, wid):
         niri_action("close-window", "--id", str(wid))
@@ -855,6 +875,8 @@ def _poll(snap, state):
 def main():
     Gtk.init()
     snap = SnapManager()
+    # Warm up the IPC helper before the GTK main loop creates layer surfaces.
+    niri_json("outputs")
     state = {"mode": read_mode()}
     GLib.timeout_add(POLL_MS, _poll, snap, state)
     log("daemon started, mode=", state["mode"])
