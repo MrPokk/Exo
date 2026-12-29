@@ -60,12 +60,27 @@ class Tasks(widgets.Box):
 
         self._update_dock()
 
+    def _normalize_app_id(self, app_id: str | None) -> str:
+        if not app_id:
+            return ""
+        return app_id.lower().removesuffix(".desktop")
+
     def _is_same_app(self, id1: str, id2: str):
+        id1 = self._normalize_app_id(id1)
+        id2 = self._normalize_app_id(id2)
         if not id1 or not id2:
             return False
-        id1_lower = id1.lower()
-        id2_lower = id2.lower()
-        return id1_lower in id2_lower or id2_lower in id1_lower
+        return id1 == id2 or id1 in id2 or id2 in id1
+
+    def _app_matches_window(self, app, window_app_id: str) -> bool:
+        candidates = [app.id]
+        try:
+            wm_class = app.app.get_string("StartupWMClass")
+            if wm_class:
+                candidates.append(wm_class)
+        except Exception:
+            pass
+        return any(self._is_same_app(candidate, window_app_id) for candidate in candidates)
 
     def _get_app_from_window(self, window):
         app_id = None
@@ -74,7 +89,7 @@ class Tasks(widgets.Box):
 
         if app_id:
             for app in self.applications_service.apps:
-                if self._is_same_app(app.id, app_id):
+                if self._app_matches_window(app, app_id):
                     return app
         return None
 
@@ -89,7 +104,7 @@ class Tasks(widgets.Box):
             if isinstance(SERVICE, NiriService):
                 window_id = window.app_id
 
-            if self._is_same_app(app.id, window_id):
+            if self._app_matches_window(app, window_id):
                 app_windows.append(window)
 
         if not app_windows:
