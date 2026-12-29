@@ -1,4 +1,5 @@
 @use "../colors";
+@use "tokens";
 
 $elevation-1: 0px 1px 2px rgba(colors.$shadow, 0.6);
 $elevation-2: 0px 1px 2px rgba(colors.$shadow, 0.6);
@@ -13,6 +14,9 @@ $square-radius: 12px;
 
 .m3-icon {
     font-family: "Material Symbols Outlined", "Material Icons Outlined";
+    label {
+        font-family: "Material Symbols Outlined", "Material Icons Outlined";
+    }
 }
 
 .m3-button {
@@ -32,8 +36,8 @@ $square-radius: 12px;
         color: colors.$on_background;
     }
     &:focus-visible {
-        outline: 3px solid colors.$secondary;
-        outline-offset: 2px;
+        outline: tokens.$focus-width solid colors.$secondary;
+        outline-offset: tokens.$focus-offset;
     }
 
     &.icon-only {
@@ -55,7 +59,7 @@ $square-radius: 12px;
             background-color: mix(
                 colors.$surface_container,
                 colors.$primary,
-                $weight: 92%,
+                $weight: tokens.$state-hover-weight,
                 $method: hsl
             );
             box-shadow: $elevation-4;
@@ -66,7 +70,7 @@ $square-radius: 12px;
             background-color: mix(
                 colors.$surface_container,
                 colors.$primary,
-                $weight: 90%,
+                $weight: tokens.$state-active-weight,
                 $method: hsl
             );
         }
@@ -83,7 +87,7 @@ $square-radius: 12px;
             background-color: mix(
                 colors.$primary,
                 colors.$on_primary,
-                $weight: 92%,
+                $weight: tokens.$state-hover-weight,
                 $method: hsl
             );
         }
@@ -93,7 +97,7 @@ $square-radius: 12px;
             background-color: mix(
                 colors.$primary,
                 colors.$on_primary,
-                $weight: 90%,
+                $weight: tokens.$state-active-weight,
                 $method: hsl
             );
         }
@@ -110,7 +114,7 @@ $square-radius: 12px;
             background-color: mix(
                 colors.$secondary_container,
                 colors.$on_secondary_container,
-                $weight: 92%,
+                $weight: tokens.$state-hover-weight,
                 $method: hsl
             );
         }
@@ -120,7 +124,7 @@ $square-radius: 12px;
             background-color: mix(
                 colors.$secondary_container,
                 colors.$on_secondary_container,
-                $weight: 90%,
+                $weight: tokens.$state-active-weight,
                 $method: hsl
             );
         }
@@ -135,12 +139,12 @@ $square-radius: 12px;
         }
 
         &:hover {
-            background-color: rgba(colors.$on_surface_variant, 0.08);
+            background-color: rgba(colors.$on_surface_variant, tokens.$state-hover-alpha);
         }
 
         &:focus-visible,
         &:active {
-            background-color: rgba(colors.$on_surface_variant, 0.1);
+            background-color: rgba(colors.$on_surface_variant, tokens.$state-active-alpha);
         }
     }
 
@@ -152,143 +156,143 @@ $square-radius: 12px;
         }
 
         &:hover {
-            background-color: rgba(colors.$primary, 0.08);
+            background-color: rgba(colors.$primary, tokens.$state-hover-alpha);
         }
 
         &:focus-visible,
         &:active {
-            background-color: rgba(colors.$primary, 0.1);
+            background-color: rgba(colors.$primary, tokens.$state-active-alpha);
         }
     }
 
     /* -- SIZES -- */
     /* Extra Small */
     &.xs {
-        min-height: 32px;
-        padding: 0px 12px;
+        min-height: tokens.$button-xs-height;
+        padding: tokens.$button-xs-padding;
 
         .m3-button-icon {
-            font-size: 20px;
+            font-size: tokens.$button-xs-icon-size;
         }
 
         &.square {
-            border-radius: 12px;
+            border-radius: tokens.$button-xs-radius;
         }
 
         &:active {
-            border-radius: 8px;
+            border-radius: tokens.$button-xs-active-radius;
         }
 
         &.icon-only {
-            padding: 0px 6px;
+            padding: tokens.$button-xs-icon-only-padding;
         }
     }
 
     /* Small */
     &.s {
-        min-height: 40px;
-        padding: 0px 16px;
+        min-height: tokens.$button-s-height;
+        padding: tokens.$button-s-padding;
 
         .m3-button-icon {
-            font-size: 20px;
+            font-size: tokens.$button-s-icon-size;
         }
         .m3-button-label {
-            font-size: 10pt;
+            font-size: tokens.$button-s-label-size;
         }
 
         &.square {
-            border-radius: 12px;
+            border-radius: tokens.$button-s-radius;
         }
 
         &:active {
-            border-radius: 8px;
+            border-radius: tokens.$button-s-active-radius;
         }
 
         &.icon-only {
-            padding: 0px 10px;
+            padding: tokens.$button-s-icon-only-padding;
         }
     }
 
     /* Medium */
     &.m {
-        min-height: 56px;
-        padding: 0px 24px;
+        min-height: tokens.$button-m-height;
+        padding: tokens.$button-m-padding;
 
         .m3-button-icon {
-            font-size: 24px;
+            font-size: tokens.$button-m-icon-size;
         }
         .m3-button-label {
-            font-size: 12pt;
+            font-size: tokens.$button-m-label-size;
         }
 
         &.square {
-            border-radius: 16px;
+            border-radius: tokens.$button-m-radius;
         }
 
         &:active {
-            border-radius: 12px;
+            border-radius: tokens.$button-m-active-radius;
         }
 
         &.icon-only {
-            padding: 0px 16px;
+            padding: tokens.$button-m-icon-only-padding;
         }
     }
 
     /* Large */
     &.l {
-        min-height: 96px;
-        padding: 0px 48px;
+        min-height: tokens.$button-l-height;
+        padding: tokens.$button-l-padding;
 
         .m3-button-icon {
-            font-size: 32px;
+            font-size: tokens.$button-l-icon-size;
         }
         .m3-button-label {
-            font-size: 16pt;
+            font-size: tokens.$button-l-label-size;
             font-weight: 400;
         }
 
         &.square {
-            border-radius: 28px;
+            border-radius: tokens.$button-l-radius;
         }
 
         &:active {
-            border-radius: 12px;
+            border-radius: tokens.$button-l-active-radius;
         }
 
         &.icon-only {
-            padding: 0px 32px;
+            padding: tokens.$button-l-icon-only-padding;
         }
     }
 
     /* Extra Large */
     &.xl {
-        min-height: 136px;
-        padding: 0px 64px;
+        min-height: tokens.$button-xl-height;
+        padding: tokens.$button-xl-padding;
 
         .m3-button-icon {
-            font-size: 40px;
+            font-size: tokens.$button-xl-icon-size;
         }
         .m3-button-label {
-            font-size: 24pt;
+            font-size: tokens.$button-xl-label-size;
             font-weight: 400;
         }
 
         &.square {
-            border-radius: 28px;
+            border-radius: tokens.$button-xl-radius;
         }
 
         &:active {
-            border-radius: 16px;
+            border-radius: tokens.$button-xl-active-radius;
         }
 
         &.icon-only {
-            padding: 0px 48px;
+            padding: tokens.$button-xl-icon-only-padding;
         }
     }
 
     /* -- SHAPES -- */
     &.round {
-        border-radius: 50rem;
+        border-radius: tokens.$radius-pill;
     }
 }
 
@@ -298,7 +302,7 @@ $square-radius: 12px;
         transition: 200ms;
 
         &.xs {
-            border-radius: 8px;
+            border-radius: tokens.$radius-button-active-sm;
             min-width: 24px;
         }
 
@@ -313,7 +317,7 @@ $square-radius: 12px;
         }
 
         &.active {
-            border-radius: 50rem;
+            border-radius: tokens.$radius-pill;
             background-color: colors.$primary;
             .m3-button-icon {
                 font-variation-settings: "FILL" 1;
@@ -330,29 +334,29 @@ $square-radius: 12px;
 /* Switch: https://m3.material.io/components/switch/overview */
 switch {
     background-color: colors.$surface_container_highest;
-    box-shadow: inset 0px 0px 0px 2px colors.$outline;
-    min-width: 52px;
-    border-radius: 2rem;
-    outline-offset: 2px;
+    box-shadow: inset 0px 0px 0px tokens.$switch-outline-width colors.$outline;
+    min-width: tokens.$switch-width;
+    border-radius: tokens.$switch-radius;
+    outline-offset: tokens.$focus-offset;
     padding: 0px;
     slider {
-        min-width: 16px;
-        min-height: 16px;
-        margin: 8px;
+        min-width: tokens.$switch-handle-off;
+        min-height: tokens.$switch-handle-off;
+        margin: tokens.$switch-handle-margin;
         margin-right: 2px;
         background-color: colors.$outline;
         box-shadow: none;
-        border-radius: 50rem;
+        border-radius: tokens.$radius-pill;
     }
 
     &:checked {
         box-shadow: none;
         background-color: colors.$primary;
-        min-width: 52px;
+        min-width: tokens.$switch-width;
         slider {
-            min-width: 24px;
-            min-height: 24px;
-            margin: 4px;
+            min-width: tokens.$switch-handle-on;
+            min-height: tokens.$switch-handle-on;
+            margin: tokens.$switch-handle-margin-on;
             margin-left: -2px;
             background-color: colors.$on_primary;
         }
@@ -360,9 +364,9 @@ switch {
 
     &:active {
         slider {
-            min-width: 26px;
-            min-height: 26px;
-            margin: 3px;
+            min-width: tokens.$switch-handle-active;
+            min-height: tokens.$switch-handle-active;
+            margin: tokens.$switch-handle-margin-active;
             margin-right: -3px;
         }
 
@@ -377,7 +381,7 @@ switch {
             background-color: mix(
                 colors.$surface_container_highest,
                 colors.$on_surface,
-                $weight: 90%,
+                $weight: tokens.$state-active-weight,
                 $method: hsl
             );
         }
@@ -399,7 +403,7 @@ switch {
 /* Sliders */
 .m3-slider {
     background-color: colors.$surface_container;
-    border-radius: 24px;
+    border-radius: tokens.$radius-dialog;
     padding: 10px 16px;
     .m3-icon {
         font-family: "Material Symbols Outlined", "Material Icons Outlined";
@@ -411,20 +415,20 @@ switch {
         padding: 0px;
         trough {
             background-color: colors.$secondary_container;
-            border-radius: 8px;
+            border-radius: tokens.$slider-track-radius;
             highlight {
                 background-color: colors.$primary;
-                min-height: 16px;
+                min-height: tokens.$slider-highlight-height;
                 border-radius: 0px;
             }
             slider {
-                min-height: 24px;
-                min-width: 4px;
+                min-height: tokens.$slider-knob-min-height;
+                min-width: tokens.$slider-knob-min-width;
                 padding: 0px;
                 margin: -16px 0px;
-                outline: 6px solid colors.$surface_container;
+                outline: tokens.$slider-outline-width solid colors.$surface_container;
                 outline-offset: 0px;
-                border-radius: 20px;
+                border-radius: tokens.$slider-knob-radius;
                 background-color: colors.$primary;
                 transition: 100ms;
             }
@@ -536,16 +540,16 @@ spinbutton {
         }
     }
     outline-color: colors.$tertiary;
-    outline-offset: 2px;
+    outline-offset: tokens.$focus-offset;
 }
 
 /* Popovers */
 popover {
     contents {
         background-color: colors.$surface_container;
-        border: 1px solid rgba(colors.$outline_variant, 0.5);
+        border: tokens.$border-width solid rgba(colors.$outline_variant, tokens.$outline-variant-alpha);
         padding: 0px;
-        border-radius: 15px;
+        border-radius: tokens.$radius-popup;
         box {
             background-color: transparent;
             & > label {
@@ -553,8 +557,8 @@ popover {
             }
             modelbutton {
                 background-color: transparent;
-                border-radius: 10px;
-                min-width: 100px;
+                border-radius: tokens.$radius-menu-item;
+                min-width: tokens.$modelbutton-min-width;
                 transition: 100ms;
                 &:hover {
                     background-color: colors.$surface_container_highest;
@@ -573,17 +577,17 @@ popover {
 
 /* Tooltips */
 tooltip {
-    border-radius: 15px;
+    border-radius: tokens.$radius-tooltip;
     background-color: colors.$surface_container_high;
-    border: 1px solid rgba(colors.$outline_variant, 0.5);
-    padding: 0.6rem 1rem;
+    border: tokens.$border-width solid rgba(colors.$outline_variant, tokens.$outline-variant-alpha);
+    padding: tokens.$tooltip-padding;
 }
 
 /* Checkboxes */
 checkbutton {
     check,
     radio {
-        border-radius: 4px;
+        border-radius: tokens.$radius-checkbox;
         background-color: transparent;
         box-shadow: inset 0px 0px 0px 2px rgba(colors.$on_surface_variant, 0.5);
         margin-right: 0.5rem;
@@ -598,7 +602,7 @@ checkbutton {
         }
     }
     radio {
-        border-radius: 100%;
+        border-radius: tokens.$radius-circle;
     }
 }
 
@@ -607,8 +611,8 @@ scrollbar {
     background-color: transparent;
     slider {
         background-color: colors.$tertiary;
-        border-radius: 10px;
-        margin: 2px;
+        border-radius: tokens.$scrollbar-thumb-radius;
+        margin: tokens.$scrollbar-thumb-margin;
     }
 }
 
@@ -619,7 +623,7 @@ scrollbar {
 
     entry {
         background-color: colors.$surface_container_high;
-        border-radius: 10px;
+        border-radius: tokens.$radius-entry;
     }
 
     .suggested-action {
@@ -632,10 +636,10 @@ scrollbar {
         padding: 0px;
         trough {
             background-color: colors.$secondary_container;
-            border-radius: 8px;
+            border-radius: tokens.$slider-track-radius;
             highlight {
                 background-color: colors.$primary;
-                min-height: 16px;
+                min-height: tokens.$slider-highlight-height;
                 border-radius: 20px;
             }
         }

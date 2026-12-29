@@ -3,6 +3,7 @@
 // Your own settings live in custom/custom.kdl and are never overwritten by Exo.
 
 include optional=true "exo/general.kdl"
+include optional=true "exo/theming.kdl"
 include optional=true "exo/input.kdl"
 include optional=true "exo/layout.kdl"
 include optional=true "exo/animations.kdl"

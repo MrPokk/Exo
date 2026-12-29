@@ -1,5 +1,6 @@
 @use "sass:color";
 @use "../colors";
+@use "tokens";
 
 // Settings Window
 .settings-window {
@@ -24,7 +25,7 @@
 
     scrolledwindow viewport {
         margin: 0px 0px 0px 0px;
-        border-radius: 16px 0px 0px 0px;
+        border-radius: tokens.$radius-settings-row 0px 0px 0px;
         background-color: colors.$surface;
     }
 
@@ -39,7 +40,7 @@
 
         .settings-category {
             margin: 0px;
-            border-radius: 24px;
+            border-radius: tokens.$radius-dialog;
             background-color: colors.$surface_container;
             padding: 8px;
             separator {
@@ -49,13 +50,13 @@
         }
 
         .wallpaper-preview {
-            border-radius: 16px;
+            border-radius: tokens.$radius-settings-row;
         }
 
         .wallpaper-button-overlay {
             color: transparent;
             transition: 100ms;
-            border-radius: 16px;
+            border-radius: tokens.$radius-settings-row;
             outline-offset: 2px;
 
             &:hover {
@@ -67,29 +68,29 @@
             background-color: colors.$surface_container;
             color: colors.$on_surface;
             padding: 5px 1rem;
-            border-radius: 50rem;
+            border-radius: tokens.$radius-pill;
         }
 
         .folder-chooser-button {
             background-color: colors.$surface_container_high;
-            border-radius: 16px;
+            border-radius: tokens.$radius-settings-row;
             font-weight: 500;
             padding: 0.5rem 1.5rem;
         }
 
         .wallpaper-gallery-container {
             padding: 0px;
-            border-radius: 16px;
+            border-radius: tokens.$radius-settings-row;
 
             .wallpaper-thumbnail {
                 padding: 0px;
-                border-radius: 8px;
+                border-radius: tokens.$radius-toggle;
             }
         }
 
         scrolledwindow viewport {
             margin: 0px;
-            border-radius: 12px;
+            border-radius: tokens.$radius-dropdown;
         }
     }
 
@@ -97,12 +98,12 @@
     .status-label,
     .no-networks-label {
         background-color: colors.$surface_container_high;
-        border-radius: 20px;
+        border-radius: tokens.$radius-panel;
         padding: 5px;
         min-height: 40px;
         .network-row {
             background-color: transparent;
-            border-radius: 8px;
+            border-radius: tokens.$radius-toggle;
             min-height: 30px;
             font-weight: 400;
             &:first-child {
@@ -149,10 +150,10 @@
 
 .settings-row,
 .row-button {
-    min-width: 800px;
-    padding: 0.6rem 1rem;
+    min-width: tokens.$settings-row-min-width;
+    padding: tokens.$settings-row-padding;
     /* background-color: colors.$surface_container; */
-    border-radius: 16px;
+    border-radius: tokens.$radius-settings-row;
 
     .settings-row-header {
         min-width: 0;
@@ -190,7 +191,7 @@
             margin: 5px 0.5rem;
             background-color: colors.$surface_container_highest;
             min-width: 2px;
-            border-radius: 20px;
+            border-radius: tokens.$radius-panel;
         }
     }
 
@@ -249,7 +250,7 @@
 
 .bind-combo {
     background-color: colors.$surface_container_highest;
-    border-radius: 12px;
+    border-radius: tokens.$radius-dropdown;
     padding: 6px 12px;
 
     .bind-combo-label {
@@ -261,7 +262,7 @@
 .binds-message {
     background-color: colors.$surface_container_high;
     color: colors.$on_surface;
-    border-radius: 12px;
+    border-radius: tokens.$radius-dropdown;
     padding: 0.5rem 1rem;
     &.error {
         background-color: colors.$error_container;
@@ -274,7 +275,7 @@
         min-height: 42px;
         padding: 0 12px;
         border: none;
-        border-radius: 12px;
+        border-radius: tokens.$radius-dropdown;
         box-shadow: none;
         background-color: colors.$surface_container_highest;
         color: colors.$on_surface;
@@ -285,14 +286,14 @@
         min-width: 164px;
         padding: 8px;
         border: none;
-        border-radius: 12px;
+        border-radius: tokens.$radius-dropdown;
         background-color: colors.$surface_container_highest;
     }
 
     .language-option {
         padding: 8px 12px;
         border: none;
-        border-radius: 8px;
+        border-radius: tokens.$radius-toggle;
         box-shadow: none;
         background: transparent;
         color: colors.$on_surface;

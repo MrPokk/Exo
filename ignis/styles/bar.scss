@@ -1,4 +1,5 @@
 @use "../colors.scss";
+@use "tokens";
 
 @keyframes rotation {
     from {
@@ -16,11 +17,11 @@
     color: colors.$on_background;
 
     &.floating {
-        border-radius: 50rem;
+        border-radius: tokens.$radius-pill;
         &.bar-background {
             &:not(.separated) {
                 box-shadow: 0px 0px 0px 1px inset
-                    rgba(colors.$outline_variant, 0.5);
+                    rgba(colors.$outline_variant, tokens.$outline-variant-alpha);
             }
             &.separated {
                 .left-widgets,
@@ -28,7 +29,7 @@
                 .right-widgets {
                     &:not(.empty) {
                         box-shadow: 0px 0px 0px 1px inset
-                            rgba(colors.$outline_variant, 0.5);
+                            rgba(colors.$outline_variant, tokens.$outline-variant-alpha);
                     }
                 }
             }
@@ -69,55 +70,55 @@
 
         &.top {
             .left-widgets {
-                border-bottom-right-radius: 20px;
+                border-bottom-right-radius: tokens.$radius-bar-section;
             }
             .center-widgets {
-                border-bottom-left-radius: 20px;
-                border-bottom-right-radius: 20px;
+                border-bottom-left-radius: tokens.$radius-bar-section;
+                border-bottom-right-radius: tokens.$radius-bar-section;
             }
             .right-widgets {
-                border-bottom-left-radius: 20px;
+                border-bottom-left-radius: tokens.$radius-bar-section;
             }
         }
         &.bottom {
             .left-widgets {
-                border-top-right-radius: 20px;
+                border-top-right-radius: tokens.$radius-bar-section;
             }
             .center-widgets {
-                border-top-left-radius: 20px;
-                border-top-right-radius: 20px;
+                border-top-left-radius: tokens.$radius-bar-section;
+                border-top-right-radius: tokens.$radius-bar-section;
             }
             .right-widgets {
-                border-top-left-radius: 20px;
+                border-top-left-radius: tokens.$radius-bar-section;
             }
         }
         &.floating {
             .left-widgets,
             .center-widgets,
             .right-widgets {
-                border-radius: 50rem;
+                border-radius: tokens.$radius-pill;
             }
         }
     }
     &.round {
         &.top {
-            border-bottom-left-radius: 20px;
-            border-bottom-right-radius: 20px;
+            border-bottom-left-radius: tokens.$radius-bar-section;
+            border-bottom-right-radius: tokens.$radius-bar-section;
             .left-widgets {
-                border-bottom-left-radius: 20px;
+                border-bottom-left-radius: tokens.$radius-bar-section;
             }
             .right-widgets {
-                border-bottom-right-radius: 20px;
+                border-bottom-right-radius: tokens.$radius-bar-section;
             }
         }
         &.bottom {
-            border-top-left-radius: 20px;
-            border-top-right-radius: 20px;
+            border-top-left-radius: tokens.$radius-bar-section;
+            border-top-right-radius: tokens.$radius-bar-section;
             .left-widgets {
-                border-top-left-radius: 20px;
+                border-top-left-radius: tokens.$radius-bar-section;
             }
             .right-widgets {
-                border-top-right-radius: 20px;
+                border-top-right-radius: tokens.$radius-bar-section;
             }
         }
     }
@@ -154,10 +155,10 @@
 .left-widgets,
 .center-widgets,
 .right-widgets {
-    padding: 5px;
+    padding: tokens.$space-3;
     & > box,
     & > button {
-        border-radius: 15px;
+        border-radius: tokens.$radius-bar-inner;
     }
 }
 
@@ -167,17 +168,17 @@
     .right-widgets {
         & > box,
         & > button {
-            border-radius: 5px;
+            border-radius: tokens.$radius-bar-module;
             background: colors.$surface_container;
 
             &:first-child {
-                border-top-left-radius: 20px;
-                border-bottom-left-radius: 20px;
+                border-top-left-radius: tokens.$radius-bar-section;
+                border-bottom-left-radius: tokens.$radius-bar-section;
             }
 
             &:last-child {
-                border-top-right-radius: 20px;
-                border-bottom-right-radius: 20px;
+                border-top-right-radius: tokens.$radius-bar-section;
+                border-bottom-right-radius: tokens.$radius-bar-section;
             }
 
             button {
@@ -203,7 +204,7 @@
     .app_id {
         font-weight: 400;
         font-size: 8pt;
-        opacity: 0.8;
+        opacity: tokens.$opacity-secondary;
     }
 }
 
@@ -219,7 +220,7 @@
         transition: 300ms cubic-bezier(0.19, 1, 0.22, 1);
         min-width: 25px;
         min-height: 25px;
-        border-radius: 20px;
+        border-radius: tokens.$radius-bar-section;
         background: transparent;
 
         &:hover {
@@ -227,7 +228,7 @@
         }
 
         &.empty {
-            opacity: 0.7;
+            opacity: tokens.$opacity-empty;
         }
 
         &.active {
@@ -235,7 +236,7 @@
             color: colors.$on_primary;
             padding: 0px;
             font-weight: 700;
-            border-radius: 20px;
+            border-radius: tokens.$radius-bar-section;
             opacity: 1;
         }
     }
@@ -252,7 +253,7 @@
             &.active {
                 background: colors.$primary;
                 color: colors.$on_primary;
-                border-radius: 20px;
+                border-radius: tokens.$radius-bar-section;
             }
         }
     }
@@ -266,7 +267,7 @@
             min-height: 6px;
             color: colors.$on_background;
             background: rgba(colors.$on_background, 0.5);
-            border-radius: 2rem;
+            border-radius: tokens.$radius-switch;
 
             &.active {
                 min-height: 10px;
@@ -292,7 +293,7 @@
     .month {
         font-weight: 400;
         font-size: 8pt;
-        opacity: 0.8;
+        opacity: tokens.$opacity-secondary;
     }
 }
 
@@ -303,7 +304,7 @@
     min-height: 0px;
 
     .icon_container {
-        border-radius: 20px;
+        border-radius: tokens.$radius-bar-section;
         min-width: 16px;
         margin: 0px;
     }
@@ -314,7 +315,7 @@
 
     .overlay-bg {
         margin: 0px;
-        border-radius: 20px;
+        border-radius: tokens.$radius-bar-section;
         background: rgba(0, 0, 0, 0.5);
         opacity: 0;
         transition: 100ms;
@@ -333,13 +334,13 @@
     .artist {
         font-weight: 400;
         font-size: 8pt;
-        opacity: 0.8;
+        opacity: tokens.$opacity-secondary;
     }
 
     .is-paused {
         .overlay-bg,
         .overlay-icon {
-            opacity: 0.8;
+            opacity: tokens.$opacity-secondary;
         }
     }
 
@@ -399,13 +400,13 @@
 
 .compact-plus {
     #recording-indicator {
-        border-radius: 50rem;
+        border-radius: tokens.$radius-pill;
     }
 }
 
 .battery-widget {
     .battery-box {
-        border-radius: 20px;
+        border-radius: tokens.$radius-bar-section;
         background: rgba(colors.$on_surface, 0.6);
         color: colors.$surface;
         font-weight: 700;
@@ -483,7 +484,7 @@
         padding: 0px 5px;
         min-width: 0px;
         min-height: 0px;
-        border-radius: 50rem;
+        border-radius: tokens.$radius-pill;
         background: transparent;
         color: colors.$on_surface;
 
@@ -509,7 +510,7 @@
         padding: 0px 6px;
         min-width: 0px;
         min-height: 0px;
-        border-radius: 50rem;
+        border-radius: tokens.$radius-pill;
         background: transparent;
         color: colors.$on_surface;
 
@@ -536,7 +537,7 @@
         padding: 0px 8px;
         min-width: 0px;
         min-height: 0px;
-        border-radius: 50rem;
+        border-radius: tokens.$radius-pill;
         background: transparent;
         color: colors.$on_surface;
 
@@ -556,7 +557,7 @@
     padding: 4px 5px;
     .app-button {
         padding: 3px 6px;
-        border-radius: 50rem;
+        border-radius: tokens.$radius-pill;
         background-color: transparent;
         color: colors.$on_surface;
         transition: 200ms cubic-bezier(0.19, 1, 0.22, 1);
@@ -567,7 +568,7 @@
 
         .app-indicator {
             background-color: colors.$on_surface;
-            border-radius: 50rem;
+            border-radius: tokens.$radius-pill;
             transition: 200ms cubic-bezier(0.19, 1, 0.22, 1);
             transition-property: padding;
 
@@ -630,16 +631,16 @@
         .right-widgets {
             & > box,
             & > button {
-                border-radius: 5px;
+                border-radius: tokens.$radius-bar-module;
 
                 &:first-child {
-                    border-top-left-radius: 20px;
-                    border-top-right-radius: 20px;
+                    border-top-left-radius: tokens.$radius-bar-section;
+                    border-top-right-radius: tokens.$radius-bar-section;
                 }
 
                 &:last-child {
-                    border-bottom-left-radius: 20px;
-                    border-bottom-right-radius: 20px;
+                    border-bottom-left-radius: tokens.$radius-bar-section;
+                    border-bottom-right-radius: tokens.$radius-bar-section;
                 }
             }
         }
@@ -742,55 +743,55 @@
 
         &.left {
             .left-widgets {
-                border-bottom-right-radius: 20px;
+                border-bottom-right-radius: tokens.$radius-bar-section;
             }
             .center-widgets {
-                border-top-right-radius: 20px;
-                border-bottom-right-radius: 20px;
+                border-top-right-radius: tokens.$radius-bar-section;
+                border-bottom-right-radius: tokens.$radius-bar-section;
             }
             .right-widgets {
-                border-top-right-radius: 20px;
+                border-top-right-radius: tokens.$radius-bar-section;
             }
         }
         &.right {
             .left-widgets {
-                border-bottom-left-radius: 20px;
+                border-bottom-left-radius: tokens.$radius-bar-section;
             }
             .center-widgets {
-                border-top-left-radius: 20px;
-                border-bottom-left-radius: 20px;
+                border-top-left-radius: tokens.$radius-bar-section;
+                border-bottom-left-radius: tokens.$radius-bar-section;
             }
             .right-widgets {
-                border-top-left-radius: 20px;
+                border-top-left-radius: tokens.$radius-bar-section;
             }
         }
         &.floating {
             .left-widgets,
             .center-widgets,
             .right-widgets {
-                border-radius: 50rem;
+                border-radius: tokens.$radius-pill;
             }
         }
     }
     &.round {
         &.left {
-            border-top-right-radius: 20px;
-            border-bottom-right-radius: 20px;
+            border-top-right-radius: tokens.$radius-bar-section;
+            border-bottom-right-radius: tokens.$radius-bar-section;
             .left-widgets {
-                border-top-right-radius: 20px;
+                border-top-right-radius: tokens.$radius-bar-section;
             }
             .right-widgets {
-                border-bottom-right-radius: 20px;
+                border-bottom-right-radius: tokens.$radius-bar-section;
             }
         }
         &.right {
-            border-top-left-radius: 20px;
-            border-bottom-left-radius: 20px;
+            border-top-left-radius: tokens.$radius-bar-section;
+            border-bottom-left-radius: tokens.$radius-bar-section;
             .left-widgets {
-                border-top-left-radius: 20px;
+                border-top-left-radius: tokens.$radius-bar-section;
             }
             .right-widgets {
-                border-bottom-left-radius: 20px;
+                border-bottom-left-radius: tokens.$radius-bar-section;
             }
         }
     }

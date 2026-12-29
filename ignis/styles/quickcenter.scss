@@ -1,18 +1,19 @@
 @use "../colors";
+@use "tokens";
 
 .quick-center {
-    border-radius: 20px;
+    border-radius: tokens.$radius-panel;
     background-color: colors.$surface_dim;
     color: colors.$on_background;
     margin: 5px;
-    border: 1px solid rgba(colors.$outline_variant, 0.5);
-    box-shadow: 0px 5px 15px rgba(0, 0, 0, 0.3);
+    border: tokens.$border-width solid rgba(colors.$outline_variant, tokens.$outline-variant-alpha);
+    box-shadow: tokens.$shadow-window;
 
     .notification-center {
         padding: 10px;
-        border-radius: 30px 30px 20px 20px;
+        border-radius: tokens.$radius-notification-center tokens.$radius-notification-center tokens.$radius-panel tokens.$radius-panel;
         scrolledwindow viewport {
-            border-radius: 20px;
+            border-radius: tokens.$radius-panel;
         }
         .notification-center-info-icon {
             font-family: "Material Symbols Outlined", "Material Icons Outlined";
@@ -26,7 +27,7 @@
         .notification-center-content {
             revealer {
                 .notification {
-                    border-radius: 8px;
+                    border-radius: tokens.$radius-toggle;
                 }
                 &:last-child {
                     border-bottom-left-radius: 20px;
@@ -43,12 +44,12 @@
 
     .quick-toggles-container {
         margin: 10px;
-        border-radius: 50rem;
+        border-radius: tokens.$radius-pill;
         .quick-toggle.m3-button {
             padding: 0px 10px;
             background-color: colors.$surface_container;
             color: colors.$on_background;
-            border-radius: 8px;
+            border-radius: tokens.$radius-toggle;
 
             .quick-toggle-icon {
                 font-family:
@@ -71,7 +72,7 @@
             }
 
             &.active {
-                border-radius: 50rem;
+                border-radius: tokens.$radius-pill;
                 background-color: colors.$primary;
                 .m3-button-icon {
                     color: colors.$on_primary;
@@ -89,7 +90,7 @@
         margin-top: 0px;
 
         .m3-slider {
-            border-radius: 8px;
+            border-radius: tokens.$radius-toggle;
         }
         .m3-slider:first-child {
             border-top-left-radius: 20px;

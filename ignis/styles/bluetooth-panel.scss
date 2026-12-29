@@ -1,4 +1,5 @@
 @use "../colors";
+@use "tokens";
 
 .bluetooth-battery-box {
     padding: 0px 4px;
@@ -16,12 +17,12 @@
 }
 
 .bluetooth-panel {
-    padding: 14px;
-    border-radius: 24px;
+    padding: tokens.$space-6;
+    border-radius: tokens.$radius-dialog;
     background-color: colors.$surface_container;
     color: colors.$on_background;
-    border: 1px solid rgba(colors.$outline_variant, 0.5);
-    box-shadow: 0px 5px 15px rgba(0, 0, 0, 0.3);
+    border: tokens.$border-width solid rgba(colors.$outline_variant, tokens.$outline-variant-alpha);
+    box-shadow: tokens.$shadow-window;
 
     .bluetooth-panel-header {
         padding: 0px 4px;
@@ -64,7 +65,7 @@
 
     .bluetooth-device-row {
         padding: 8px 10px;
-        border-radius: 14px;
+        border-radius: tokens.$radius-bluetooth-row;
         background-color: colors.$surface_container_high;
         min-height: 44px;
 

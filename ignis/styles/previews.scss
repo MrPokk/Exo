@@ -1,4 +1,5 @@
 @use "../colors.scss";
+@use "tokens";
 @use "preview-colors.scss";
 
 .content-preview {
@@ -152,24 +153,24 @@
 }
 
 .palette-preview-btn {
-    border-radius: 16px;
+    border-radius: tokens.$radius-preview;
     background-color: colors.$surface_container_highest;
     padding: 8px;
 
     .preview {
-        border-radius: 50px;
+        border-radius: tokens.$radius-preview-pill;
         outline: 2px solid colors.$surface_container;
     }
     &.selected {
         outline: 2px solid colors.$primary;
         outline-offset: -2px;
-        border-radius: 16px;
+        border-radius: tokens.$radius-preview;
     }
 }
 
 .theme-preview-btn {
     padding: 0px;
-    border-radius: 20px;
+    border-radius: tokens.$radius-panel;
     &.selected {
         outline: 2px solid colors.$primary;
         outline-offset: 2px;
@@ -177,7 +178,7 @@
     .container {
         padding: 5px;
         box {
-            border-radius: 15px;
+            border-radius: tokens.$radius-preview-inner;
         }
     }
     .icon {

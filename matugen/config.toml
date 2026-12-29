@@ -6,6 +6,7 @@ set = true
 [templates.ignis]
 input_path = './templates/colors.scss'
 output_path = '~/.config/ignis/colors.scss'
+post_hook = 'python3 ~/.config/ignis/scripts/toolkit_theme.py --no-reload --quiet'
 
 [templates.kitty]
 input_path = './templates/kitty.conf'
@@ -14,12 +15,11 @@ post_hook = 'pkill -SIGUSR1 kitty'
 
 [templates.gtk3]
 input_path = './templates/gtk-colors.css'
-output_path = '~/.config/gtk-3.0/colors.css'
-post_hook = 'gsettings set org.gnome.desktop.interface gtk-theme ""; gsettings set org.gnome.desktop.interface gtk-theme adw-gtk3'
+output_path = '/dev/null'
 
 [templates.gtk4]
 input_path = './templates/gtk-colors.css'
-output_path = '~/.config/gtk-4.0/colors.css'
+output_path = '/dev/null'
 
 [templates.qt5ct]
 input_path = './templates/qt-colors.conf'
