@@ -17,6 +17,57 @@ class QuickCenter(widgets.RevealerWindow):
         window_manager.open_window(window)
 
     def __init__(self):
+        self._content_ready = False
+        self.notification_center = None
+
+        self.content_box = widgets.Box(
+            vertical=True,
+            spacing=0,
+            hexpand=False,
+            css_classes=["quick-center"],
+        )
+        self.content_box.width_request = 400
+
+        revealer = widgets.Revealer(
+            child=self.content_box,
+            transition_duration=300,
+        )
+
+        close_button = widgets.Button(
+            vexpand=True,
+            hexpand=True,
+            can_focus=False,
+            on_click=lambda x: window_manager.close_window("QuickCenter"),
+        )
+
+        main_overlay = widgets.Overlay(
+            css_classes=["popup-close"],
+            child=close_button,
+            overlays=[revealer],
+        )
+
+        super().__init__(
+            revealer=revealer,
+            child=main_overlay,
+            css_classes=["popup-close"],
+            hide_on_close=True,
+            visible=False,
+            namespace="QuickCenter",
+            popup=True,
+            layer="overlay",
+            kb_mode="exclusive",
+            anchor=["left", "right", "top", "bottom"],
+        )
+
+        self.window_manager = window_manager
+        self.revealer = revealer
+        self.actual_content_box = revealer
+
+        self.niri = NiriService.get_default()
+        self.connect("notify::visible", self._toggle_revealer)
+        self.update_side()
+
+    def _build_content(self):
         notification_center = NotificationCenter()
         quick_sliders = QuickSliders()
         bottom_controls = widgets.Box(
@@ -60,57 +111,15 @@ class QuickCenter(widgets.RevealerWindow):
                 ),
             ],
         )
-
-        self.content_box = widgets.Box(
-            vertical=True,
-            spacing=0,
-            hexpand=False,
-            css_classes=["quick-center"],
-            child=[notification_center, quick_sliders, bottom_controls],
-        )
-        self.content_box.width_request = 400
-
-        revealer = widgets.Revealer(
-            child=self.content_box,
-            transition_duration=300,
-        )
-
-        close_button = widgets.Button(
-            vexpand=True,
-            hexpand=True,
-            can_focus=False,
-            on_click=lambda x: window_manager.close_window("QuickCenter"),
-        )
-
-        main_overlay = widgets.Overlay(
-            css_classes=["popup-close"],
-            child=close_button,
-            overlays=[revealer],
-        )
-
-        super().__init__(
-            revealer=revealer,
-            child=main_overlay,
-            css_classes=["popup-close"],
-            hide_on_close=True,
-            visible=False,
-            namespace="QuickCenter",
-            popup=True,
-            layer="overlay",
-            kb_mode="exclusive",
-            anchor=["left", "right", "top", "bottom"],
-        )
-
-        self.window_manager = window_manager
+        self.content_box.append(notification_center)
+        self.content_box.append(quick_sliders)
+        self.content_box.append(bottom_controls)
         self.notification_center = notification_center
-        self.revealer = revealer
-        self.actual_content_box = revealer
-
-        self.niri = NiriService.get_default()
-        self.connect("notify::visible", self._toggle_revealer)
-        self.update_side()
+        self._content_ready = True
 
     def _toggle_revealer(self, *_):
+        if self.visible and not self._content_ready:
+            self._build_content()
         self.revealer.reveal_child = self.visible
 
     def update_side(self):

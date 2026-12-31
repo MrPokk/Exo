@@ -32,13 +32,16 @@ class Settings(widgets.RegularWindow):
             margin_bottom=10,
         )
 
+        self._current_tab = None
+        self._view_ready = False
+        self._built_tab = None
+
         self.content_scroll = widgets.Scroll(
             hexpand=True,
             vexpand=True,
             halign="fill",
             hscrollbar_policy="never",
             vscrollbar_policy="automatic",
-            child=QuickTab(),
         )
 
         self.tabs = {
@@ -119,22 +122,34 @@ class Settings(widgets.RegularWindow):
             ),
         )
 
+        self._view_ready = True
+        self.connect("notify::visible", self._on_visible)
+
+    def _on_visible(self, *_):
+        if self.visible and self._current_tab and self._built_tab is None:
+            self._build_tab(self._current_tab)
+
     def switch_tab(self, key):
+        self._current_tab = key
         self.active_tab_label.label = self.tabs[key][1]
 
-        if key == "quick":
-            self.content_scroll.set_child(QuickTab())
-        elif key == "appearance":
-            self.content_scroll.set_child(AppearanceTab())
-        elif key == "interface":
-            self.content_scroll.set_child(InterfaceTab())
-        elif key == "binds":
-            self.content_scroll.set_child(BindsTab())
-        elif key == "services":
-            self.content_scroll.set_child(ServicesTab())
-        elif key == "network":
-            self.content_scroll.set_child(NetworkTab())
-        elif key == "bluetooth":
-            self.content_scroll.set_child(BluetoothTab())
-        elif key == "about":
-            self.content_scroll.set_child(AboutTab())
+        if not self._view_ready or not self.visible:
+            return
+        self._build_tab(key)
+
+    def _build_tab(self, key):
+        tabs = {
+            "quick": QuickTab,
+            "appearance": AppearanceTab,
+            "interface": InterfaceTab,
+            "binds": BindsTab,
+            "services": ServicesTab,
+            "network": NetworkTab,
+            "bluetooth": BluetoothTab,
+            "about": AboutTab,
+        }
+        tab_class = tabs.get(key)
+        if tab_class is None:
+            return
+        self._built_tab = key
+        self.content_scroll.set_child(tab_class())
