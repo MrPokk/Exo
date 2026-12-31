@@ -1,5 +1,7 @@
 from i18n import tr
 import time
+import weakref
+from gi.repository import GLib
 from ignis import widgets, utils
 from ignis.services.notifications import Notification
 from modules.m3components import Button
@@ -141,7 +143,38 @@ class ExoNotification(widgets.Box):
 
         self._update_age_label()
 
-        self._poll = utils.Poll(timeout=60_000, callback=self._on_poll)
+        self._was_rooted = False
+        self._poll = None
+        self.connect("notify::root", self._on_root_changed)
+
+        widget_ref = weakref.ref(self)
+
+        def _cancel_later(poll):
+            poll.cancel()
+            return False
+
+        def _poll_callback(poll):
+            widget = widget_ref()
+            if widget is None or (
+                widget._was_rooted and widget.get_root() is None
+            ):
+                # Poll re-arms itself after the callback, so cancel on idle.
+                GLib.idle_add(_cancel_later, poll)
+                return
+            widget._on_poll(poll)
+
+        self._poll = utils.Poll(timeout=60_000, callback=_poll_callback)
+
+    def _on_root_changed(self, *_):
+        if self.get_root() is not None:
+            self._was_rooted = True
+        elif self._was_rooted:
+            self._cancel_poll()
+
+    def _cancel_poll(self):
+        if self._poll is not None:
+            self._poll.cancel()
+            self._poll = None
 
     def _toggle_expand(self, _):
         self._is_expanded = not self._is_expanded
@@ -159,7 +192,7 @@ class ExoNotification(widgets.Box):
         self._update_age_label()
 
         if time.time() - self._timestamp >= 86400 and poll is not None:
-            poll.cancel()
+            self._cancel_poll()
 
     def _update_age_label(self):
         self._age_label.set_label(relative_time(self._timestamp))
