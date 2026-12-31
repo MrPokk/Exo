@@ -1,7 +1,10 @@
 from i18n import tr
 import os
 import threading
-from gi.repository import GLib, Gtk, Pango
+import gi
+
+gi.require_version("GdkPixbuf", "2.0")
+from gi.repository import GLib, Gtk, Pango, GdkPixbuf
 
 from ignis import widgets
 from scripts import Wallpaper
@@ -371,6 +374,12 @@ class QuickSelectCategory(widgets.Box):
         self.wallpaper_category_ref = wallpaper_category_ref
 
         self.thumbnail_overlays = []
+        self._gallery_generation = 0
+        self._gallery_grid = None
+        self._gallery_scroll = None
+        self._gallery_files = []
+        self._gallery_next_index = 0
+        self._gallery_loading = False
 
         quick_select_container = widgets.Box(
             vertical=True, spacing=5, vexpand=True, valign="fill"
@@ -410,8 +419,19 @@ class QuickSelectCategory(widgets.Box):
             user_settings.appearance.wallcolors.set_quickselect_path(path)
             self._find_and_create_gallery_async()
 
+    THUMBNAIL_WIDTH = 196
+    THUMBNAIL_HEIGHT = 100
+    THUMBNAIL_DECODE_WIDTH = 392
+    THUMBNAIL_DECODE_HEIGHT = 200
+    THUMBNAIL_COLUMNS = 4
+    THUMBNAIL_BATCH_SIZE = 24
+
     def _find_and_create_gallery_async(self):
-        def do_find_and_build():
+        self._gallery_generation += 1
+        generation = self._gallery_generation
+        self._gallery_loading = False
+
+        def do_find():
             wallpaper_dir = user_settings.appearance.wallcolors.quickselect_path
             if not wallpaper_dir or not os.path.isdir(
                 os.path.expanduser(wallpaper_dir)
@@ -419,7 +439,7 @@ class QuickSelectCategory(widgets.Box):
                 wallpaper_dir = os.path.expanduser("~/Pictures/Wallpapers")
 
             if not os.path.isdir(wallpaper_dir):
-                GLib.idle_add(self._replace_gallery_content, None)
+                GLib.idle_add(self._start_gallery, generation, None)
                 return
 
             supported_extensions = (".png", ".jpg", ".jpeg", ".gif")
@@ -432,62 +452,144 @@ class QuickSelectCategory(widgets.Box):
                         ):
                             image_files.append(entry.path)
             except Exception:
-                GLib.idle_add(self._replace_gallery_content, None)
+                GLib.idle_add(self._start_gallery, generation, None)
                 return
 
             image_files.sort()
-            if not image_files:
-                GLib.idle_add(self._replace_gallery_content, None)
-                return
-
-            gallery_grid = widgets.Grid(
-                halign="fill",
-                hexpand=True,
-                column_spacing=5,
-                row_spacing=5,
-            )
-            columns = 4
-            temp_thumbnails = []
-            current_path = user_settings.appearance.wallcolors.wallpaper_path
-
-            for idx, file_path in enumerate(image_files):
-                is_selected = file_path == current_path
-                btn = widgets.Button(
-                    on_click=lambda btn, path=file_path: (
-                        self.wallpaper_category_ref._set_and_update_wallpaper(path),
-                        self._update_selected_icons(),
-                    ),
-                    child=widgets.Picture(
-                        image=file_path,
-                        content_fit="cover",
-                        height=100,
-                        width=196,
-                        hexpand=True,
-                        halign="fill",
-                        css_classes=["wallpaper-thumbnail-image"]
-                        + (["selected"] if is_selected else []),
-                    ),
-                    hexpand=True,
-                    halign="fill",
-                    css_classes=["wallpaper-thumbnail"]
-                    + (["selected"] if is_selected else []),
-                )
-                btn.wallpaper_path = file_path
-                gallery_grid.attach(btn, idx % columns, idx // columns, 1, 1)
-                temp_thumbnails.append(btn)
-
-            gallery_scroll = widgets.Scroll(
-                width_request=600,
-                height_request=300,
-            )
-            gallery_scroll.set_child(gallery_grid)
             GLib.idle_add(
-                self._replace_gallery_content, gallery_scroll, temp_thumbnails
+                self._start_gallery,
+                generation,
+                image_files if image_files else None,
             )
 
-        loader_thread = threading.Thread(target=do_find_and_build)
+        loader_thread = threading.Thread(target=do_find)
         loader_thread.daemon = True
         loader_thread.start()
+
+    def _start_gallery(self, generation, image_files):
+        if generation != self._gallery_generation:
+            return False
+        if not image_files:
+            self._gallery_grid = None
+            self._gallery_scroll = None
+            self.thumbnail_overlays = []
+            self._replace_gallery_content(None)
+            return False
+
+        gallery_grid = widgets.Grid(
+            halign="fill",
+            hexpand=True,
+            column_spacing=5,
+            row_spacing=5,
+        )
+        gallery_scroll = widgets.Scroll(
+            width_request=600,
+            height_request=300,
+        )
+        gallery_scroll.set_child(gallery_grid)
+        adjustment = gallery_scroll.get_vadjustment()
+        adjustment.connect("value-changed", self._on_gallery_scroll)
+
+        self._gallery_grid = gallery_grid
+        self._gallery_scroll = gallery_scroll
+        self._gallery_files = image_files
+        self._gallery_next_index = 0
+        self._gallery_loading = False
+        self._replace_gallery_content(gallery_scroll, [])
+        self._load_next_gallery_batch()
+        return False
+
+    def _on_gallery_scroll(self, adjustment):
+        if adjustment.get_upper() <= 0 or adjustment.get_page_size() <= 0:
+            return
+        remaining = (
+            adjustment.get_upper()
+            - (adjustment.get_value() + adjustment.get_page_size())
+        )
+        if remaining <= adjustment.get_page_size():
+            self._load_next_gallery_batch()
+
+    def _load_next_gallery_batch(self):
+        if self._gallery_loading or self._gallery_grid is None:
+            return
+        start = self._gallery_next_index
+        if start >= len(self._gallery_files):
+            return
+
+        batch = self._gallery_files[start : start + self.THUMBNAIL_BATCH_SIZE]
+        generation = self._gallery_generation
+        self._gallery_loading = True
+
+        def decode_batch():
+            thumbnails = []
+            for file_path in batch:
+                try:
+                    pixbuf = GdkPixbuf.Pixbuf.new_from_file_at_scale(
+                        file_path,
+                        self.THUMBNAIL_DECODE_WIDTH,
+                        self.THUMBNAIL_DECODE_HEIGHT,
+                        True,
+                    )
+                except Exception:
+                    pixbuf = None
+                thumbnails.append(pixbuf)
+            GLib.idle_add(
+                self._apply_gallery_batch,
+                generation,
+                start,
+                batch,
+                thumbnails,
+            )
+
+        loader_thread = threading.Thread(target=decode_batch)
+        loader_thread.daemon = True
+        loader_thread.start()
+
+    def _apply_gallery_batch(self, generation, start, paths, thumbnails):
+        if generation != self._gallery_generation:
+            return False
+        if self._gallery_grid is None or self.get_root() is None:
+            self._gallery_loading = False
+            return False
+
+        current_path = user_settings.appearance.wallcolors.wallpaper_path
+        for offset, (file_path, pixbuf) in enumerate(zip(paths, thumbnails)):
+            idx = start + offset
+            is_selected = file_path == current_path
+            image = pixbuf if pixbuf is not None else "image-missing"
+            btn = widgets.Button(
+                on_click=lambda btn, path=file_path: (
+                    self.wallpaper_category_ref._set_and_update_wallpaper(path),
+                    self._update_selected_icons(),
+                ),
+                child=widgets.Picture(
+                    image=image,
+                    content_fit="cover",
+                    height=self.THUMBNAIL_HEIGHT,
+                    width=self.THUMBNAIL_WIDTH,
+                    hexpand=True,
+                    halign="fill",
+                    css_classes=["wallpaper-thumbnail-image"]
+                    + (["selected"] if is_selected else []),
+                ),
+                hexpand=True,
+                halign="fill",
+                css_classes=["wallpaper-thumbnail"]
+                + (["selected"] if is_selected else []),
+            )
+            btn.wallpaper_path = file_path
+            self._gallery_grid.attach(
+                btn,
+                idx % self.THUMBNAIL_COLUMNS,
+                idx // self.THUMBNAIL_COLUMNS,
+                1,
+                1,
+            )
+            self.thumbnail_overlays.append(btn)
+
+        self._gallery_next_index = start + len(paths)
+        self._gallery_loading = False
+        return False
 
     def _update_selected_icons(self):
         current_path = user_settings.appearance.wallcolors.wallpaper_path
