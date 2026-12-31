@@ -1,9 +1,9 @@
 import asyncio
 from ignis import widgets
 from ignis.services.audio import AudioService
-from ignis.services.backlight import BacklightService
 from ignis.window_manager import WindowManager
 from user_settings import user_settings
+from modules.shared_modules.brightness import brightness
 
 
 class OSD(widgets.RevealerWindow):
@@ -54,11 +54,13 @@ class OSD(widgets.RevealerWindow):
         self.connect("notify::visible", self._toggle_revealer)
 
         self.audio = AudioService.get_default()
-        self.backlight = BacklightService.get_default()
+        self.brightness = brightness
+        self.brightness.start()
+        self._brightness_available = self.brightness.available
 
         self.audio.speaker.connect("notify::volume", self._on_volume_changed)
         self.audio.speaker.connect("notify::is-muted", self._on_volume_changed)
-        self.backlight.connect("notify::brightness", self._on_brightness_changed)
+        self.brightness.connect(self._on_brightness_changed)
         user_settings.services.osd.connect_option(
             "anchor", lambda: self.update_layout()
         )
@@ -69,7 +71,7 @@ class OSD(widgets.RevealerWindow):
         self.update_layout()
 
         self._on_volume_changed(self.audio.speaker)
-        self._on_brightness_changed(self.backlight)
+        self._update_brightness_osd()
 
     def _toggle_revealer(self, *_):
         self.revealer.reveal_child = self.visible
@@ -83,10 +85,16 @@ class OSD(widgets.RevealerWindow):
             self.icon.set_label("volume_up")
             self.progress.set_value(stream.volume / 100)
 
-    def _on_brightness_changed(self, backlight, *_):
-        self.show_osd()
+    def _update_brightness_osd(self):
         self.icon.set_label("brightness_medium")
-        self.progress.set_value(backlight.brightness / backlight.max_brightness)
+        self.progress.set_value(self.brightness.percent / 100)
+
+    def _on_brightness_changed(self):
+        was_available = self._brightness_available
+        self._brightness_available = self.brightness.available
+        self._update_brightness_osd()
+        if self.brightness.available and was_available:
+            self.show_osd()
 
     def show_osd(self):
         if hasattr(self.wm, "suppress_osd") and self.wm.suppress_osd:
