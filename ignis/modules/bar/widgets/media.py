@@ -1,9 +1,8 @@
 from i18n import tr
-import weakref
-from ignis import widgets, utils
+from ignis import widgets
 from ignis.services.mpris import MprisService, MprisPlayer
 from user_settings import user_settings
-from gi.repository import GLib, Gtk
+from gi.repository import Gtk
 
 mpris = MprisService.get_default()
 
@@ -144,53 +143,29 @@ class Player(widgets.Box):
             child=[self.overlay, self.labels_box],
         )
 
-        self._poll = None
-        self._status_handler_id = None
-        self._was_rooted = False
-        self.connect("notify::root", self._on_root_changed)
-        self._start_poll()
-
-        self._status_handler_id = self.player.connect(
-            "notify::playback-status", self.on_playback_status_changed
+        self._signal_handlers = []
+        for signal in ("notify::title", "notify::artist", "notify::art-url"):
+            self._signal_handlers.append(
+                self.player.connect(
+                    signal, lambda *_: self.update_labels_and_icon()
+                )
+            )
+        self._signal_handlers.append(
+            self.player.connect(
+                "notify::playback-status", self.on_playback_status_changed
+            )
         )
         self.on_playback_status_changed(self.player, None)
+        self.update_labels_and_icon()
         self.update_layout()
 
-    def _start_poll(self):
-        if self._poll is not None:
-            return
-
-        widget_ref = weakref.ref(self)
-
-        def _cancel_later(poll):
-            poll.cancel()
-            return False
-
-        def _poll_callback(poll):
-            widget = widget_ref()
-            if widget is None or (
-                widget._was_rooted and widget.get_root() is None
-            ):
-                # Poll re-arms itself after the callback, so cancel on idle.
-                GLib.idle_add(_cancel_later, poll)
-                return
-            widget.update_labels_and_icon()
-
-        self._poll = utils.Poll(1000, _poll_callback)
-
-    def _on_root_changed(self, *_):
-        if self.get_root() is not None:
-            self._was_rooted = True
-        elif self._was_rooted:
-            self.cleanup()
-
     def cleanup(self):
-        if self._poll is not None:
-            self._poll.cancel()
-            self._poll = None
-        if self._status_handler_id is not None:
-            self.player.disconnect(self._status_handler_id)
-            self._status_handler_id = None
+        for handler in self._signal_handlers:
+            try:
+                self.player.disconnect(handler)
+            except Exception:
+                pass
+        self._signal_handlers = []
 
 
 class Media:
@@ -201,9 +176,14 @@ class Media:
 
     def __setup(self, widget):
         self.main_box = widget
-        utils.Poll(1000, self.__poll_players)
+        mpris.connect("notify::players", self.__on_players_changed)
+        self.player_count = len(mpris.players)
         self.__update_players()
         self.update_layout()
+
+    def __on_players_changed(self, *_):
+        self.player_count = len(mpris.players)
+        self.__update_players()
 
     def update_layout(self):
         bar = (
@@ -222,12 +202,6 @@ class Media:
 
             for player in self.__players:
                 player.update_layout()
-
-    def __poll_players(self, _):
-        current_players = len(mpris.players)
-        if current_players != self.player_count:
-            self.player_count = current_players
-            self.__update_players()
 
     def __update_players(self):
         if self.main_box and user_settings.interface.modules.visibility.media:

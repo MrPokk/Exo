@@ -33,6 +33,8 @@ class Clock:
         self.update_layout()
 
     def update_labels(self):
+        if not self.container.get_visible() or self.container.get_root() is None:
+            return
         now = datetime.datetime.now()
         settings = user_settings.interface.modules.options
         bar = (

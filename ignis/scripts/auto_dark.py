@@ -1,6 +1,22 @@
 import datetime
+from ignis import utils
 from scripts import Wallpaper
 from user_settings import user_settings
+
+_poll = None
+
+
+def _start_poll():
+    global _poll
+    if _poll is None:
+        _poll = utils.Poll(60000, lambda _: auto_dark())
+
+
+def _stop_poll():
+    global _poll
+    if _poll is not None:
+        _poll.cancel()
+        _poll = None
 
 
 def auto_dark():
@@ -28,6 +44,16 @@ def auto_dark():
                     Wallpaper.setDarkMode(False)
 
 
+def initAutoDark():
+    if user_settings.appearance.wallcolors.auto_dark.enabled:
+        auto_dark()
+        _start_poll()
+
+
 def setAutoDark(active):
     user_settings.appearance.wallcolors.auto_dark.set_enabled(active)
-    auto_dark()
+    if active:
+        auto_dark()
+        _start_poll()
+    else:
+        _stop_poll()

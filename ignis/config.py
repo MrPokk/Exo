@@ -15,7 +15,8 @@ from modules import (
     QuickCenter,
     Settings,
 )
-from scripts import BarStyles, Wallpaper, auto_dark
+from scripts import BarStyles, Wallpaper
+from scripts.auto_dark import initAutoDark
 from user_settings import user_settings
 
 from ignis import utils
@@ -88,4 +89,4 @@ NotificationPopup(0)
 command_manager.add_command("toggle-launcher", lambda: launcher.toggle_window())
 
 # Auto Dark Mode
-utils.Poll(60000, lambda _: auto_dark())
+initAutoDark()

@@ -43,11 +43,20 @@ class RecordingIndicator:
         self.update_layout()
         self.update_visibility()
 
-        utils.Poll(1000, lambda _: self._update_timer())
-        utils.Poll(1000, lambda _: self.update_layout())
+        self._timer_poll = None
+
+    def _start_timer_poll(self):
+        if self._timer_poll is None:
+            self._timer_poll = utils.Poll(1000, lambda _: self._update_timer())
+
+    def _stop_timer_poll(self):
+        if self._timer_poll is not None:
+            self._timer_poll.cancel()
+            self._timer_poll = None
 
     def _update_timer(self):
         if not self.is_recording or self.is_paused:
+            self._stop_timer_poll()
             return
 
         elapsed_time = datetime.datetime.now() - self._start_time
@@ -101,11 +110,14 @@ class RecordingIndicator:
     def set_paused(self, is_paused: bool):
         self.is_paused = is_paused
         if is_paused:
+            self._stop_timer_poll()
             self.icon.set_label("pause")
             self.container.add_css_class("paused")
         else:
             self.icon.set_label("screen_record")
             self.container.remove_css_class("paused")
+            if self.is_recording:
+                self._start_timer_poll()
 
     def update_layout(self):
         bar = (
@@ -154,11 +166,13 @@ class RecordingIndicator:
             self._start_time = datetime.datetime.now()
             self.update_visibility()
             self.container.add_css_class("recording-active")
+            self._start_timer_poll()
 
     def stop_timer(self):
         if self.is_recording:
             self.is_recording = False
             self.is_paused = False
+            self._stop_timer_poll()
             self.container.remove_css_class("paused")
             self.update_visibility()
             self.container.remove_css_class("recording-active")
