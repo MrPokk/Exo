@@ -317,12 +317,54 @@ class WindowModes:
         ):
             self._niri_action(["unset-workspace-name", MINIMIZED_WORKSPACE])
 
+        self._set_minimized(items)
+        return list(items)
+
+    def refresh_minimized_from_niri(self):
+        try:
+            from ignis.services.niri import NiriService
+
+            niri = NiriService.get_default()
+        except Exception:
+            return self._minimized
+
+        if not niri.is_available:
+            return self._minimized
+
+        workspaces = niri.workspaces
+        windows = niri.windows
+
+        minimized_ids = {
+            ws.id for ws in workspaces if ws.name == MINIMIZED_WORKSPACE
+        }
+
+        items = []
+        for window in windows:
+            if window.workspace_id not in minimized_ids:
+                continue
+            items.append(
+                {
+                    "id": window.id,
+                    "title": window.title
+                    or window.app_id
+                    or tr('text.untitled_window'),
+                    "app_id": window.app_id,
+                }
+            )
+
+        if not items and any(
+            ws.name == MINIMIZED_WORKSPACE for ws in workspaces
+        ):
+            self._niri_action(["unset-workspace-name", MINIMIZED_WORKSPACE])
+
+        self._set_minimized(items)
+        return list(items)
+
+    def _set_minimized(self, items):
         if items != self._minimized:
             self._minimized = items
             for callback in list(self._minimized_listeners):
                 callback(list(items))
-
-        return list(items)
 
     def get_minimized_windows(self):
         return list(self._minimized)

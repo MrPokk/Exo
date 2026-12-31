@@ -1,6 +1,7 @@
 from i18n import tr
 from ignis import widgets, utils
 from ignis.menu_model import IgnisMenuModel, IgnisMenuItem
+from ignis.services.niri import NiriService
 from scripts import window_modes
 from user_settings import user_settings
 
@@ -111,12 +112,23 @@ class MinimizedWindows:
         self._popover = None
 
         window_modes.add_minimized_listener(self.update_minimized)
-        utils.Poll(1500, lambda _: window_modes.refresh_minimized())
+        self._niri = NiriService.get_default()
+        if self._niri.is_available:
+            self._niri.connect(
+                "notify::windows", self._on_niri_state_changed
+            )
+            self._niri.connect(
+                "notify::workspaces", self._on_niri_state_changed
+            )
+        window_modes.refresh_minimized_from_niri()
         self.update_minimized(window_modes.get_minimized_windows())
         self.update_layout()
 
+    def _on_niri_state_changed(self, *_):
+        window_modes.refresh_minimized_from_niri()
+
     def open_popover(self):
-        windows = window_modes.refresh_minimized()
+        windows = window_modes.refresh_minimized_from_niri()
         if not windows:
             return
 
