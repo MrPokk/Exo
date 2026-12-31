@@ -1,10 +1,17 @@
 from i18n import tr
-from gi.repository import GLib
+from gi.repository import GLib, Gtk
 from ignis import widgets
 from ignis.window_manager import WindowManager
 from modules.m3components import Button
 from user_settings import user_settings
-from .service import BluezService, battery_icon
+from .service import (
+    OPERATION_CONNECTING,
+    OPERATION_DISCONNECTING,
+    OPERATION_FAILED_CONNECT,
+    OPERATION_FAILED_DISCONNECT,
+    BluezService,
+    battery_icon,
+)
 
 
 window_manager = WindowManager.get_default()
@@ -139,12 +146,18 @@ class BluetoothPanel(widgets.RevealerWindow):
         self.service.connect("notify::discovering", self._on_service_changed)
         self.service.connect("notify::devices", self._on_service_changed)
         self.service.connect("operation-failed", self._on_operation_failed)
+        self.service.connect(
+            "device-operation-changed", self._on_device_operation_changed
+        )
         self.connect("notify::visible", self._on_visible_changed)
 
         self.update_position()
         self.update_ui()
 
     def _on_service_changed(self, *args):
+        self.update_ui()
+
+    def _on_device_operation_changed(self, *args):
         self.update_ui()
 
     def _on_visible_changed(self, *args):
@@ -294,14 +307,25 @@ class BluetoothPanel(widgets.RevealerWindow):
             tooltip_text=device.alias,
         )
 
+        operation_state = self.service.device_operation_state(device.path)
+        if operation_state == OPERATION_CONNECTING:
+            status_text, status_class = tr("text.connecting"), "connecting"
+        elif operation_state == OPERATION_DISCONNECTING:
+            status_text, status_class = tr("text.disconnecting"), "connecting"
+        elif operation_state == OPERATION_FAILED_CONNECT:
+            status_text, status_class = tr("text.failed_to_connect"), "error"
+        elif operation_state == OPERATION_FAILED_DISCONNECT:
+            status_text, status_class = tr("text.failed_to_disconnect"), "error"
+        elif device.connected:
+            status_text, status_class = tr("text.connected"), "connected"
+        else:
+            status_text, status_class = tr("text.not_connected"), "disconnected"
+
         status_box = widgets.Box(spacing=6, halign="start", valign="center")
         status_box.append(
             widgets.Label(
-                label=tr('text.connected') if device.connected else tr('text.not_connected'),
-                css_classes=[
-                    "bluetooth-device-status",
-                    "connected" if device.connected else "disconnected",
-                ],
+                label=status_text,
+                css_classes=["bluetooth-device-status", status_class],
             )
         )
         if device.battery >= 0:
@@ -332,13 +356,19 @@ class BluetoothPanel(widgets.RevealerWindow):
             child=[name_label, status_box],
         )
 
-        if device.connected:
+        pending = operation_state in (
+            OPERATION_CONNECTING,
+            OPERATION_DISCONNECTING,
+        )
+        if operation_state == OPERATION_DISCONNECTING or (
+            not pending and device.connected
+        ):
             action_button = Button.button(
                 label=tr('text.disconnect'),
                 type="tonal",
                 size="xs",
-
                 valign="center",
+                sensitive=not pending,
                 on_click=lambda *_, d=device: self.service.disconnect_device(d),
             )
         else:
@@ -346,10 +376,22 @@ class BluetoothPanel(widgets.RevealerWindow):
                 label=tr('text.connect'),
                 type="filled",
                 size="xs",
-
                 valign="center",
+                sensitive=not pending,
                 on_click=lambda *_, d=device: self.service.connect_device(d),
             )
+
+        if pending:
+            spinner = Gtk.Spinner(
+                spinning=True,
+                width_request=14,
+                height_request=14,
+                valign="center",
+                halign="center",
+                visible=True,
+            )
+            spinner.add_css_class("bluetooth-action-spinner")
+            action_button.get_child().prepend(spinner)
 
         return widgets.Box(
             css_classes=["bluetooth-device-row"],

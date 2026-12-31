@@ -81,9 +81,19 @@
         .bluetooth-device-status {
             font-size: 8.5pt;
             color: colors.$on_surface_variant;
-            &.connected {
+            &.connected,
+            &.connecting {
                 color: colors.$primary;
             }
+            &.error {
+                color: colors.$error;
+            }
+        }
+        .m3-button.filled .bluetooth-action-spinner {
+            color: colors.$on_primary;
+        }
+        .m3-button.tonal .bluetooth-action-spinner {
+            color: colors.$on_secondary_container;
         }
         .bluetooth-device-separator {
             font-size: 8.5pt;

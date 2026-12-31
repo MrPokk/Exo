@@ -13,6 +13,12 @@ DEVICE_IFACE = "org.bluez.Device1"
 BATTERY_IFACE = "org.bluez.Battery1"
 
 SCAN_TIMEOUT_SECONDS = 15
+DEVICE_OPERATION_TIMEOUT_SECONDS = 30
+
+OPERATION_CONNECTING = "connecting"
+OPERATION_DISCONNECTING = "disconnecting"
+OPERATION_FAILED_CONNECT = "failed-connect"
+OPERATION_FAILED_DISCONNECT = "failed-disconnect"
 
 ERROR_MESSAGES = {
     "br-connection-page-timeout": tr('text.connection_timed_out'),
@@ -168,6 +174,9 @@ class BluezService(BaseService):
         self._devices: dict[str, BluezDevice] = {}
         self._scan_timeout_id: int | None = None
         self._watcher_id: int | None = None
+        self._pending_operations: dict[str, str] = {}
+        self._operation_timers: dict[str, int] = {}
+        self._operation_states: dict[str, str] = {}
 
         try:
             self._bus = Gio.bus_get_sync(Gio.BusType.SYSTEM, None)
@@ -215,6 +224,10 @@ class BluezService(BaseService):
     def operation_failed(self, message: str):
         pass
 
+    @IgnisSignal
+    def device_operation_changed(self, path: str, state: str):
+        pass
+
     @IgnisProperty
     def available(self) -> bool:
         return self._adapter_path is not None
@@ -250,14 +263,116 @@ class BluezService(BaseService):
     def connected_devices(self) -> list[BluezDevice]:
         return [device for device in self._devices.values() if device.connected]
 
+    def device_operation_state(self, path: str) -> str | None:
+        return self._operation_states.get(path)
+
     def connect_device(self, device: BluezDevice) -> None:
+        if not self._bus or device.path in self._pending_operations:
+            return
+        self._start_operation(device.path, "connect")
+        on_success = lambda: self._finish_operation(device.path, "connect")
+        on_error = lambda error: self._fail_operation(
+            device.path, "connect", format_error_message(error.message)
+        )
         if device.paired:
-            self._call(device.path, DEVICE_IFACE, "Connect", None)
+            self._call(
+                device.path,
+                DEVICE_IFACE,
+                "Connect",
+                None,
+                on_success=on_success,
+                on_error=on_error,
+            )
         else:
-            self._call(device.path, DEVICE_IFACE, "Pair", None, next_method="Connect")
+            self._call(
+                device.path,
+                DEVICE_IFACE,
+                "Pair",
+                None,
+                next_method="Connect",
+                on_success=on_success,
+                on_error=on_error,
+            )
 
     def disconnect_device(self, device: BluezDevice) -> None:
-        self._call(device.path, DEVICE_IFACE, "Disconnect", None)
+        if not self._bus or device.path in self._pending_operations:
+            return
+        self._start_operation(device.path, "disconnect")
+        self._call(
+            device.path,
+            DEVICE_IFACE,
+            "Disconnect",
+            None,
+            on_success=lambda: self._finish_operation(device.path, "disconnect"),
+            on_error=lambda error: self._fail_operation(
+                device.path, "disconnect", format_error_message(error.message)
+            ),
+        )
+
+    def _start_operation(self, path: str, action: str) -> None:
+        self._clear_operation_timer(path)
+        state = (
+            OPERATION_CONNECTING if action == "connect" else OPERATION_DISCONNECTING
+        )
+        self._pending_operations[path] = action
+        self._operation_states[path] = state
+        self._operation_timers[path] = GLib.timeout_add_seconds(
+            DEVICE_OPERATION_TIMEOUT_SECONDS,
+            self._on_operation_timeout,
+            path,
+            action,
+        )
+        self.emit("device-operation-changed", path, state or "")
+
+    def _finish_operation(self, path: str, action: str) -> None:
+        if self._pending_operations.get(path) != action:
+            return
+        self._clear_operation_timer(path)
+        self._pending_operations.pop(path, None)
+        self._operation_states.pop(path, None)
+        self.emit("device-operation-changed", path, "")
+
+    def _fail_operation(self, path: str, action: str, message: str) -> None:
+        if self._pending_operations.get(path) != action:
+            return
+        self._clear_operation_timer(path)
+        self._pending_operations.pop(path, None)
+        state = (
+            OPERATION_FAILED_CONNECT
+            if action == "connect"
+            else OPERATION_FAILED_DISCONNECT
+        )
+        self._operation_states[path] = state
+        self.emit("device-operation-changed", path, state or "")
+        self.emit("operation-failed", message)
+
+    def _on_operation_timeout(self, path: str, action: str) -> bool:
+        self._operation_timers.pop(path, None)
+        message = (
+            tr("text.failed_to_connect")
+            if action == "connect"
+            else tr("text.failed_to_disconnect")
+        )
+        self._fail_operation(path, action, message)
+        return False
+
+    def _clear_operation_timer(self, path: str) -> None:
+        timer_id = self._operation_timers.pop(path, None)
+        if timer_id is not None:
+            GLib.source_remove(timer_id)
+
+    def _clear_operations(self, paths: list[str] | None = None) -> None:
+        if paths is None:
+            paths = list(
+                set(self._pending_operations) | set(self._operation_states)
+            )
+        for path in paths:
+            self._clear_operation_timer(path)
+            was_active = path in self._operation_states
+            self._pending_operations.pop(path, None)
+            self._operation_states.pop(path, None)
+            if was_active:
+                self.emit("device-operation-changed", path, "")
 
     def start_discovery(self) -> None:
         if not self._adapter_path or not self._powered:
@@ -288,6 +403,7 @@ class BluezService(BaseService):
         self._discovering = False
         self._devices = {}
         self._clear_scan_timeout()
+        self._clear_operations()
         self.notify_list("available", "powered", "discovering", "devices", "connected-devices")
 
     def _refresh(self) -> None:
@@ -374,6 +490,11 @@ class BluezService(BaseService):
                 return
             was_connected = device.connected
             device.apply_props(changed)
+            if was_connected != device.connected:
+                if device.connected:
+                    self._finish_operation(path, "connect")
+                else:
+                    self._finish_operation(path, "disconnect")
             self.notify("devices")
             if was_connected != device.connected:
                 self.notify("connected-devices")
@@ -421,10 +542,12 @@ class BluezService(BaseService):
             self._powered = False
             self._discovering = False
             self._clear_scan_timeout()
+            self._clear_operations()
             self.notify_list("available", "powered", "discovering")
             return
 
         if DEVICE_IFACE in interfaces:
+            self._clear_operations([object_path])
             if self._devices.pop(object_path, None) is not None:
                 self.notify("devices")
                 self.notify("connected-devices")
@@ -464,24 +587,32 @@ class BluezService(BaseService):
         next_method: str | None = None,
         next_interface: str | None = None,
         next_path: str | None = None,
+        on_success=None,
+        on_error=None,
     ) -> None:
         if not self._bus:
             return
+
+        def handle_error(error: GLib.Error) -> None:
+            if (
+                method == "StopDiscovery"
+                and "No discovery started" in error.message
+            ):
+                return
+            if "org.bluez.Error.InProgress" in error.message:
+                logger.info(f"Bluetooth: {method} already in progress")
+                return
+            if on_error is not None:
+                on_error(error)
+                return
+            logger.warning(f"Bluetooth: {method} failed: {error.message}")
+            self.emit("operation-failed", format_error_message(error.message))
 
         def on_done(connection, result, _data):
             try:
                 connection.call_finish(result)
             except GLib.Error as error:
-                if (
-                    method == "StopDiscovery"
-                    and "No discovery started" in error.message
-                ):
-                    return
-                if "org.bluez.Error.InProgress" in error.message:
-                    logger.info(f"Bluetooth: {method} already in progress")
-                    return
-                logger.warning(f"Bluetooth: {method} failed: {error.message}")
-                self.emit("operation-failed", format_error_message(error.message))
+                handle_error(error)
                 return
             if next_method:
                 self._call(
@@ -489,7 +620,11 @@ class BluezService(BaseService):
                     next_interface or interface,
                     next_method,
                     None,
+                    on_success=on_success,
+                    on_error=on_error,
                 )
+            elif on_success is not None:
+                on_success()
 
         try:
             self._bus.call(
@@ -506,5 +641,4 @@ class BluezService(BaseService):
                 None,
             )
         except GLib.Error as error:
-            logger.warning(f"Bluetooth: {method} failed: {error.message}")
-            self.emit("operation-failed", format_error_message(error.message))
+            handle_error(error)
