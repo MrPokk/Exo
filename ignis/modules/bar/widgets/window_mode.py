@@ -20,23 +20,10 @@ class WindowMode:
             on_click=lambda _: window_modes.toggle_mode(),
         )
 
-        self.minimize_icon = widgets.Label(
-            label="minimize",
-            css_classes=["m3-icon", "window-mode-icon"],
-            halign="center",
-            valign="center",
-        )
-        self.minimize_button = widgets.Button(
-            child=self.minimize_icon,
-            css_classes=["window-mode-button"],
-            tooltip_text=tr('text.minimize_focused_window_mod_m'),
-            on_click=lambda _: window_modes.minimize_focused_window(),
-        )
-
         self.container = widgets.Box(
             css_classes=["window-mode"],
             spacing=2,
-            child=[self.toggle_button, self.minimize_button],
+            child=[self.toggle_button],
         )
 
         window_modes.add_mode_listener(self.update_mode)
@@ -105,9 +92,22 @@ class MinimizedWindows:
             tooltip_text=tr('text.minimized_windows.window_mode'),
             on_click=lambda _: self.open_popover(),
         )
+        self.minimize_icon = widgets.Label(
+            label="minimize",
+            css_classes=["m3-icon", "window-mode-icon"],
+            halign="center",
+            valign="center",
+        )
+        self.minimize_button = widgets.Button(
+            child=self.minimize_icon,
+            css_classes=["minimized-windows-button"],
+            tooltip_text=tr('text.minimize_focused_window_mod_m'),
+            on_click=lambda _: window_modes.minimize_focused_window(),
+        )
         self.container = widgets.Box(
             css_classes=["minimized-windows"],
-            child=[self.button],
+            spacing=2,
+            child=[self.button, self.minimize_button],
         )
         self._popover = None
 
@@ -160,11 +160,10 @@ class MinimizedWindows:
         self.update_visibility()
 
     def update_visibility(self):
-        visible = (
+        self.container.set_visible(
             user_settings.interface.modules.visibility.minimized_windows
-            and len(window_modes.get_minimized_windows()) > 0
         )
-        self.container.set_visible(visible)
+        self.button.set_visible(len(window_modes.get_minimized_windows()) > 0)
 
     def update_layout(self):
         bar = (
