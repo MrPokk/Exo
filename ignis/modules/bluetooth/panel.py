@@ -391,7 +391,7 @@ class BluetoothPanel(widgets.RevealerWindow):
                 visible=True,
             )
             spinner.add_css_class("bluetooth-action-spinner")
-            action_button.get_child().prepend(spinner)
+            action_button.get_child().append(spinner)
 
         return widgets.Box(
             css_classes=["bluetooth-device-row"],
