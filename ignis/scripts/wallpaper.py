@@ -171,6 +171,29 @@ class Wallpaper:
             if current_scheme not in schemes:
                 current_scheme = "tonal-spot"
 
+            scss_file_path = os.path.expanduser(
+                "~/.config/ignis/styles/preview-colors.scss"
+            )
+            meta_file_path = os.path.expanduser(
+                "~/.config/ignis/styles/.preview-colors.meta.json"
+            )
+            try:
+                stat = os.stat(path)
+                cache_key = {
+                    "path": os.path.abspath(path),
+                    "mtime_ns": stat.st_mtime_ns,
+                    "size": stat.st_size,
+                    "mode": current_mode,
+                    "scheme": current_scheme,
+                }
+                if os.path.exists(scss_file_path):
+                    with open(meta_file_path) as f:
+                        cached_key = json.load(f)
+                    if cached_key == cache_key:
+                        return
+            except (OSError, ValueError):
+                cache_key = None
+
             scss_content = ""
 
             tasks_palette = []
@@ -259,11 +282,14 @@ class Wallpaper:
                         pass
             if not scss_content:
                 return
-            scss_file_path = os.path.expanduser(
-                "~/.config/ignis/styles/preview-colors.scss"
-            )
             os.makedirs(os.path.dirname(scss_file_path), exist_ok=True)
             with open(scss_file_path, "w") as f:
                 f.write(scss_content)
+            if cache_key is not None:
+                try:
+                    with open(meta_file_path, "w") as f:
+                        json.dump(cache_key, f)
+                except OSError:
+                    pass
 
         asyncio.create_task(do_generate())
