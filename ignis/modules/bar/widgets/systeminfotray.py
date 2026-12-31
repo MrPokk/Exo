@@ -3,6 +3,7 @@ from ignis import widgets
 from ignis.services.system_tray import SystemTrayService, SystemTrayItem
 from ignis.services.network import NetworkService
 from ignis.services.audio import AudioService
+from ignis.services.backlight import BacklightService
 from ignis.window_manager import WindowManager
 from gi.repository import Gtk
 from user_settings import user_settings
@@ -113,6 +114,7 @@ class SystemInfoTray:
         self.network_service = NetworkService.get_default()
         self.bluetooth_service = BluezService.get_default()
         self.audio_service = AudioService.get_default()
+        self.backlight_service = BacklightService.get_default()
 
         self.main_container = widgets.Box(css_classes=["system-info-tray"])
         self.controls = widgets.Box(css_classes=["system-info-tray-container"])
@@ -145,6 +147,18 @@ class SystemInfoTray:
         )
         self.audio_container.append(self.audio)
 
+        self.brightness_container = widgets.EventBox(
+            on_scroll_up=self._on_brightness_scroll_up,
+            on_scroll_down=self._on_brightness_scroll_down,
+            halign="center",
+            valign="center",
+            visible=self.backlight_service.available,
+        )
+        self.brightness = widgets.Label(
+            label="brightness_6", halign="center", valign="fill", css_classes=["icon"]
+        )
+        self.brightness_container.append(self.brightness)
+
         self.battery_container = widgets.EventBox(
             on_click=self._toggle_quick_center,
             halign="center",
@@ -162,6 +176,7 @@ class SystemInfoTray:
         self.controls.append(self.wifi_button)
         self.controls.append(self.bluetooth_button)
         self.controls.append(self.audio_container)
+        self.controls.append(self.brightness_container)
         self.controls.append(self.battery_container)
 
         self.network_service.wifi.connect("notify::is-connected", self._update_ui)
@@ -177,6 +192,9 @@ class SystemInfoTray:
 
         self.audio_service.speaker.connect("notify::is-muted", self._update_ui)
         self.audio_service.speaker.connect("notify::volume", self._update_ui)
+
+        self.backlight_service.connect("notify::brightness", self._update_ui)
+        self.backlight_service.connect("notify::available", self._update_ui)
 
         self.update_layout()
 
@@ -211,6 +229,29 @@ class SystemInfoTray:
         new_volume = current_volume + 5
         new_volume = max(0, min(100, new_volume))
         self.audio_service.speaker.volume = new_volume
+
+    def _set_brightness_percent(self, percent):
+        percent = max(1, min(100, percent))
+        max_brightness = self.backlight_service.max_brightness
+        if max_brightness <= 0:
+            return
+        self.backlight_service.brightness = max(
+            1, int(percent / 100 * max_brightness)
+        )
+
+    def _on_brightness_scroll_up(self, widget):
+        max_brightness = self.backlight_service.max_brightness
+        if not self.backlight_service.available or max_brightness <= 0:
+            return
+        current = round(self.backlight_service.brightness / max_brightness * 100)
+        self._set_brightness_percent(current + 5)
+
+    def _on_brightness_scroll_down(self, widget):
+        max_brightness = self.backlight_service.max_brightness
+        if not self.backlight_service.available or max_brightness <= 0:
+            return
+        current = round(self.backlight_service.brightness / max_brightness * 100)
+        self._set_brightness_percent(current - 5)
 
     def update_layout(self):
         bar = (
@@ -289,6 +330,15 @@ class SystemInfoTray:
                 self.audio.set_label("volume_down")
             else:
                 self.audio.set_label("volume_up")
+
+        self.brightness_container.set_visible(self.backlight_service.available)
+        if self.backlight_service.available:
+            max_brightness = self.backlight_service.max_brightness
+            if max_brightness > 0:
+                percent = round(
+                    self.backlight_service.brightness / max_brightness * 100
+                )
+                self.brightness_container.set_tooltip_text(f"{percent}%")
 
     def widget(self):
         return self.main_container
