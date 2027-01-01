@@ -137,7 +137,7 @@ class AppItem(widgets.Button):
     def launch(self) -> None:
         if not window_modes.restore_app_window(self._application.id):
             self._application.launch(terminal_format="kitty %command%")
-        self.get_parent().get_parent().get_parent().get_parent().get_parent().get_parent().get_parent().get_parent().close_launcher()
+        self._launcher.close_launcher()
 
 
 class PinnedAppItem(widgets.Button):
@@ -201,7 +201,7 @@ class PinnedAppItem(widgets.Button):
     def launch(self) -> None:
         if not window_modes.restore_app_window(self._application.id):
             self._application.launch(terminal_format="kitty %command%")
-        self.get_parent().get_parent().get_parent().get_parent().get_parent().get_parent().close_launcher()
+        self._launcher.close_launcher()
 
 
 class Launcher(widgets.Window):
@@ -214,6 +214,8 @@ class Launcher(widgets.Window):
             hexpand=True,
         )
 
+        self._pinned_item_cache: dict[str, PinnedAppItem] = {}
+        self._pinned_ids: tuple[str, ...] | None = None
         self._pinned_apps_container = widgets.Grid(
             css_classes=["pinned-apps-container"],
             height_request=64,
@@ -235,12 +237,33 @@ class Launcher(widgets.Window):
             vexpand=True,
         )
 
+        self._browse_container = widgets.Box(
+            vertical=True,
+            spacing=0,
+            halign="fill",
+            hexpand=True,
+        )
+        self._browse_layout: str | None = None
+        self._browse_built = False
+        self._browse_items: dict[str, AppItem] = {}
+        self._browse_sorted_ids: list[str] = []
+        self._browse_layout_widget: widgets.Grid | widgets.Box | None = None
+        self._browse_last_pinned_ids: frozenset[str] | None = None
+
+        self._search_container = widgets.Box(
+            vertical=True,
+            spacing=5,
+            halign="fill",
+            hexpand=True,
+        )
+
         self._app_container = widgets.Box(
             vertical=True,
             spacing=5,
             css_classes=["inner-box"],
             halign="fill",
             hexpand=True,
+            child=[self._browse_container, self._search_container],
         )
 
         search_icon = widgets.Label(label="search", css_classes=["icon", "search-icon"])
@@ -393,7 +416,12 @@ class Launcher(widgets.Window):
         return user_settings.interface.launcher.layout
 
     def refresh_pinned_apps_list(self):
+        current_ids = tuple(app.id for app in get_pinned_apps("launcher"))
+        if current_ids == self._pinned_ids:
+            return
         self.__populate_pinned_apps_list()
+        if self._browse_built:
+            self.__apply_browse_visibility()
 
     def __populate_pinned_apps_list(self):
         while self._pinned_apps_container.get_last_child():
@@ -402,28 +430,112 @@ class Launcher(widgets.Window):
             )
 
         pinned_apps = get_pinned_apps("launcher")
+        self._pinned_ids = tuple(app.id for app in pinned_apps)
 
         if not pinned_apps:
             self._pinned_apps_container.set_halign("center")
-            self._pinned_apps_container.attach(self._pin_icon, 0, 0, 1, 1)
-            self._pinned_apps_container.attach(self._pin_hint_label, 0, 1, 1, 1)
+            if self._pin_icon.get_parent() is None:
+                self._pinned_apps_container.attach(self._pin_icon, 0, 0, 1, 1)
+            if self._pin_hint_label.get_parent() is None:
+                self._pinned_apps_container.attach(self._pin_hint_label, 0, 1, 1, 1)
             self._pinned_apps_container.visible = True
         else:
             self._pinned_apps_container.set_halign("start")
-            self._pinned_apps_container.remove(self._pin_icon)
-            self._pinned_apps_container.remove(self._pin_hint_label)
+            if self._pin_icon.get_parent() is self._pinned_apps_container:
+                self._pinned_apps_container.remove(self._pin_icon)
+            if self._pin_hint_label.get_parent() is self._pinned_apps_container:
+                self._pinned_apps_container.remove(self._pin_hint_label)
             self._pinned_apps_container.visible = True
             for i, app in enumerate(pinned_apps):
-                item = PinnedAppItem(app, self)
+                item = self._pinned_item_cache.get(app.id)
+                if item is None:
+                    item = PinnedAppItem(app, self)
+                    self._pinned_item_cache[app.id] = item
                 col = i % 8
                 row = i // 8
                 self._pinned_apps_container.attach(item, col, row, 1, 1)
 
+    def __ensure_browse_built(self) -> None:
+        layout = self._get_layout()
+        if self._browse_built and self._browse_layout == layout:
+            return
+
+        while self._browse_container.get_last_child():
+            self._browse_container.remove(self._browse_container.get_last_child())
+
+        self._browse_items.clear()
+        self._browse_sorted_ids.clear()
+        self._browse_layout_widget = None
+        self._browse_last_pinned_ids = None
+
+        sorted_apps = sorted(
+            applications.apps,
+            key=lambda app: ((app.name or "").casefold(), app.id or ""),
+        )
+
+        if layout == "list":
+            container = widgets.Box(
+                vertical=True,
+                spacing=5,
+                halign="fill",
+                hexpand=True,
+            )
+            for app in sorted_apps:
+                item = AppItem(app, self, layout="list")
+                self._browse_items[app.id] = item
+                self._browse_sorted_ids.append(app.id)
+                container.append(item)
+        else:  # grid layout
+            container = widgets.Grid(
+                column_spacing=0,
+                row_spacing=0,
+                halign="fill",
+                hexpand=True,
+            )
+            for app in sorted_apps:
+                self._browse_items[app.id] = AppItem(app, self, layout="grid")
+                self._browse_sorted_ids.append(app.id)
+
+        self._browse_layout_widget = container
+        self._browse_layout = layout
+        self._browse_built = True
+        self._browse_container.append(container)
+        self.__apply_browse_visibility()
+
+    def __apply_browse_visibility(self) -> None:
+        if not self._browse_built or self._browse_layout_widget is None:
+            return
+
+        pinned_ids = frozenset(app.id for app in get_pinned_apps("launcher"))
+        if pinned_ids == self._browse_last_pinned_ids:
+            return
+        self._browse_last_pinned_ids = pinned_ids
+
+        if self._browse_layout == "grid":
+            grid = self._browse_layout_widget
+            child = grid.get_first_child()
+            while child is not None:
+                next_child = child.get_next_sibling()
+                grid.remove(child)
+                child = next_child
+
+            index = 0
+            for app_id in self._browse_sorted_ids:
+                if app_id in pinned_ids:
+                    continue
+                row = index // GRID_COLUMNS
+                col = index % GRID_COLUMNS
+                grid.attach(self._browse_items[app_id], col, row, 1, 1)
+                index += 1
+        else:
+            for app_id in self._browse_sorted_ids:
+                self._browse_items[app_id].visible = app_id not in pinned_ids
+
     def __populate_apps(
         self, apps: list[Application], featured_app: Application | None = None
     ) -> None:
-        while self._app_container.get_last_child():
-            self._app_container.remove(self._app_container.get_last_child())
+        while self._search_container.get_last_child():
+            self._search_container.remove(self._search_container.get_last_child())
 
         if not apps and not featured_app:
             return
@@ -431,13 +543,13 @@ class Launcher(widgets.Window):
         layout = self._get_layout()
 
         if featured_app:
-            self._app_container.append(
+            self._search_container.append(
                 AppItem(featured_app, self, is_featured=True, layout=layout)
             )
 
         if layout == "list":
             for app in apps:
-                self._app_container.append(AppItem(app, self, layout="list"))
+                self._search_container.append(AppItem(app, self, layout="list"))
         else:  # grid layout
             app_grid = widgets.Grid(
                 column_spacing=0,
@@ -445,7 +557,7 @@ class Launcher(widgets.Window):
                 halign="fill",
                 hexpand=True,
             )
-            self._app_container.append(app_grid)
+            self._search_container.append(app_grid)
 
             for i, app in enumerate(apps):
                 row = i // GRID_COLUMNS
@@ -462,6 +574,8 @@ class Launcher(widgets.Window):
         if query:
             self._pinned_revealer.set_reveal_child(False)
             self._scroll_revealer.set_reveal_child(True)
+            self._browse_container.visible = False
+            self._search_container.visible = True
 
             apps = applications.search(applications.apps, query)
             featured_app = apps[0] if apps else None
@@ -469,9 +583,14 @@ class Launcher(widgets.Window):
             self.__populate_apps(remaining_apps, featured_app)
         else:
             self._pinned_revealer.set_reveal_child(True)
-            self._scroll_revealer.set_reveal_child(False)
-            # Revert to the default state by populating the list with no apps
-            self.__populate_apps([], None)
+            self._scroll_revealer.set_reveal_child(True)
+            while self._search_container.get_last_child():
+                self._search_container.remove(
+                    self._search_container.get_last_child()
+                )
+            self._search_container.visible = False
+            self.__ensure_browse_built()
+            self._browse_container.visible = True
 
     def __clear_search(self, *args) -> None:
         self._entry.text = ""
@@ -483,13 +602,17 @@ class Launcher(widgets.Window):
             self._entry.grab_focus()
             self._entry.set_position(-1)
             self.actual_launcher_content_box.add_css_class("open")
+            if not self._entry.text:
+                self.__search()
         else:
-            self._entry.text = ""
-            self.__populate_pinned_apps_list()
-            self.__search()
+            if self._entry.text:
+                self._entry.text = ""
+            self.refresh_pinned_apps_list()
 
     def __on_accept(self, *args) -> None:
-        first_child = self._app_container.get_first_child()
+        if not self._entry.text:
+            return
+        first_child = self._search_container.get_first_child()
         if isinstance(first_child, AppItem):
             first_child.launch()
         elif isinstance(first_child, widgets.Grid):
