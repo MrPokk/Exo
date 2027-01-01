@@ -17,6 +17,7 @@ from .widgets import (
     WindowMode,
     MinimizedWindows,
     KeyboardLayout,
+    PowerWidget,
 )
 from .widgets.recording_indicator import RecordingIndicator
 
@@ -39,6 +40,7 @@ class Bar:
         self.window_mode = WindowMode()
         self.minimized_windows = MinimizedWindows()
         self.keyboard_layout = KeyboardLayout()
+        self.power = PowerWidget()
         set_indicator(self.recording_indicator)
 
         self.left_widgets = None
@@ -59,6 +61,7 @@ class Bar:
         self.window_mode_widget = self.window_mode.widget()
         self.minimized_windows_widget = self.minimized_windows.widget()
         self.keyboard_layout_widget = self.keyboard_layout.widget()
+        self.power_widget = self.power.widget()
 
     def build(self):
         side = user_settings.interface.bar.side
@@ -250,6 +253,10 @@ class Bar:
             "keyboard_layout": {
                 "name": "keyboard_layout",
                 "widget": self.keyboard_layout_widget,
+            },
+            "power": {
+                "name": "power",
+                "widget": self.power_widget,
             },
         }
 

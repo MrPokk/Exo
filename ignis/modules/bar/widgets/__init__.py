@@ -9,6 +9,7 @@ from .tasks import Tasks
 from .launcher import Launcher
 from .window_mode import WindowMode, MinimizedWindows
 from .keyboard_layout import KeyboardLayout
+from .power import PowerWidget
 
 __all__ = [
     "WindowInfo",
@@ -23,4 +24,5 @@ __all__ = [
     "WindowMode",
     "MinimizedWindows",
     "KeyboardLayout",
+    "PowerWidget",
 ]

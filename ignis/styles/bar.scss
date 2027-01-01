@@ -476,6 +476,15 @@
     padding: 0px 10px;
 }
 
+.power-button {
+    font-size: 12pt;
+    &:hover {
+        background: colors.$primary_container;
+        color: colors.$on_primary_container;
+    }
+    padding: 0px 10px;
+}
+
 // Window Mode
 .window-mode {
     padding: 4px 5px;
@@ -728,6 +737,10 @@
     }
 
     .launcher-button {
+        padding: 5px 0px;
+    }
+
+    .power-button {
         padding: 5px 0px;
     }
 

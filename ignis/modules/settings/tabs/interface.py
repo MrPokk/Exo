@@ -588,6 +588,11 @@ class BarModulesCategory(widgets.Box):
                 "widget": "keyboard_layout",
                 "description": tr('text.shows_the_current_keyboard_language_click_to_switch'),
             },
+            "power": {
+                "name": tr('text.power'),
+                "widget": "power",
+                "description": tr('text.button_to_open_the_power_menu'),
+            },
         }
 
         for module in modules.values():
