@@ -93,11 +93,9 @@ class Tasks(widgets.Box):
                     return app
         return None
 
-    def _handle_app_click(self, app, widget):
+    def _get_app_windows(self, app):
         if not SERVICE:
-            app.launch()
-            return
-
+            return []
         app_windows = []
         for window in SERVICE.windows:
             window_id = None
@@ -106,6 +104,14 @@ class Tasks(widgets.Box):
 
             if self._app_matches_window(app, window_id):
                 app_windows.append(window)
+        return app_windows
+
+    def _handle_app_click(self, app, widget):
+        if not SERVICE:
+            app.launch()
+            return
+
+        app_windows = self._get_app_windows(app)
 
         if not app_windows:
             app.launch()
@@ -243,6 +249,21 @@ class Tasks(widgets.Box):
                         ),
                     )
                 )
+
+        app_windows = self._get_app_windows(app)
+
+        def close_app(item):
+            for window in app_windows:
+                window_modes.close_window(window.id)
+
+        menu_items.append(IgnisMenuSeparator())
+        menu_items.append(
+            IgnisMenuItem(
+                label=tr('text.close_all') if len(app_windows) > 1 else tr('text.close'),
+                enabled=bool(app_windows),
+                on_activate=close_app,
+            )
+        )
 
         def show_menu(widget):
             self._popup_menu(app_button, menu_items)

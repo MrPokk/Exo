@@ -239,6 +239,9 @@ class WindowModes:
         )
         return True
 
+    def close_window(self, window_id):
+        self._niri_action(["close-window", "--id", str(window_id)])
+
     def minimize_focused_window(self):
         workspaces = self._get_workspaces()
         windows = self._get_windows()
